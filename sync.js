@@ -9,11 +9,28 @@ function identify(a){
  if(delta)a.edits.push({id:a.tracked?'e_'+crypto.randomUUID():'e_'+a.pid+'_'+delta,count:delta,start:Date.now(),device:deviceName()});
  a.tracked=true;
 }
+function chooseProfile(){
+ identify(active());
+ state.selection={pid:active().pid,start:Date.now()};save();
+ if(typeof sync==='function')sync();
+}
+function applyRemovals(){
+ const gone=state.removed||{};
+ for(const a of state.profiles){
+  const s=current.get(a);
+  if(s&&gone[s.row.id])current.delete(a);
+  a.rows=a.rows.filter(r=>!gone[r.id]);
+  a.edits=(a.edits||[]).filter(e=>{if(!gone[e.id])return true;a.adjustment-=e.count;return false});
+  if(current.has(a))s.prior=a.rows.reduce((v,r)=>v+(r===s.row?0:r.count),0);
+ }
+ session();
+}
 function mergeEvents(events){
  state.profiles.forEach(identify);
  const byId=new Map(state.profiles.map(a=>[a.pid,a]));
  for(const [id,e] of Object.entries(events)){
-  if(e.kind==='settings')continue;
+  if(e.kind==='settings'||e.kind==='selection')continue;
+  if(e.kind==='removed'){state.removed ||= {};state.removed[id]=e.pid;continue}
   let a=byId.get(e.pid);
   if(!a){
    a={pid:e.pid,name:e.name,rows:[],edits:[],adjustment:0,tracked:true};
@@ -29,6 +46,15 @@ function mergeEvents(events){
    else {r.count=Math.max(r.count,e.count);r.end=Math.max(r.end,e.end)}
   }
  }
+ applyRemovals();
+ const pick=events.selected;
+ if(pick&&pick.kind==='selection'&&(!state.selection||pick.start>=state.selection.start)){
+  const index=state.profiles.findIndex(a=>a.pid===pick.pid);
+  if(index>=0){
+   delete state.selection;
+   if(index!==state.index){tick();state.index=index;session();refreshProfiles();render()}
+  }
+ }
  for(const a of state.profiles){
   a.rows.sort((x,y)=>y.start-x.start);
   const s=current.get(a);if(s)s.prior=a.rows.reduce((v,r)=>v+(r===s.row?0:r.count),0);
@@ -36,10 +62,13 @@ function mergeEvents(events){
 }
 function changes(remote){
  const out={};
+ const special=(kind,pid,start=0)=>({kind,pid,start,end:start,count:0,name:'',device:'',updated:{'.sv':'timestamp'}});
+ if(state.selection&&(!remote.selected||remote.selected.start<state.selection.start))out.selected=special('selection',state.selection.pid,state.selection.start);
+ for(const [id,pid] of Object.entries(state.removed||{}))if(remote[id]?.kind!=='removed')out[id]=special('removed',pid);
  for(const a of state.profiles){
   identify(a);
   function put(id,kind,r){
-   const e=remote[id];
+   const e=remote[id];if(e?.kind==="removed"||state.removed?.[id])return;
    if(e&&(kind==='profile'?e.name===a.name:kind==='edit'||(e.count>=r.count&&e.end>=r.end)))return;
    out[id]={kind,pid:a.pid,name:a.name,device:r.device||deviceName(),start:r.start||0,end:r.end||r.start||0,count:r.count||0,updated:{'.sv':'timestamp'}};
   }
@@ -50,15 +79,17 @@ function changes(remote){
  return out;
 }
 let auth,provider,config,busy=false,cursor=0,remote={},signed=null;
-function cloudStatus(label,msg){el('badge').textContent=label;el('cloudState').textContent=msg}
+function cloudStatus(label,msg){el('badge').textContent=label;el('badge').setAttribute('data-state',label);el('cloudState').textContent=msg}
 function snapshot(){
- const {rate,speed,bg,ink,sound=false,vibe=false,ms=40,mode='auto',hover=true}=state;
- return {rate,speed,bg,ink,sound,vibe,ms,mode,hover,photo:scene().id,gallery,revision:crypto.randomUUID()};
+ const {rate,speed,bg,ink,volume=65,sound=false,vibe=false,ms=40,mode='auto',hover=true}=state;
+ return {rate,speed,bg,ink,volume,sound,vibe,ms,mode,hover,photo:scene().id,gallery,revision:crypto.randomUUID()};
 }
 async function applySettings(v){
  if(!v||!v.gallery?.length||v.gallery.length>13||v.gallery.some(s=>s.image&&!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s.image)))throw Error('Invalid wallpaper collection');
  await galleryDB(v.gallery);gallery=v.gallery;
  for(const k of ['rate','speed','bg','ink','sound','vibe','ms','mode','hover','photo','revision'])state[k]=v[k];
+ state.volume=v.volume||65;el('volume').value=state.volume;state.speed=Math.round(state.speed/10)*10;
+ if(playing||holding)state.mode='auto';
  el('sound').checked=state.sound;el('vibe').checked=!!navigator.vibrate&&state.vibe;
  el('ms').value=state.ms;el('length').textContent=state.ms+' ms';el('mode').value=state.mode;
  showGallery();setup();
@@ -92,6 +123,7 @@ async function sync(){
   if(Object.keys(patch).length){
    await db('.json?print=silent',patch);
    Object.assign(remote,delta);
+   if(delta.selected&&state.selection?.start===delta.selected.start)delete state.selection;
    if(push){state.revision=patch.settings.revision;if(state.sendSettings===push)delete state.sendSettings}
   }
   for(const a of state.profiles)if(remote[a.pid]?.name===a.name)a.renamed=false;
@@ -129,7 +161,3 @@ function startCloud(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();else if(signed)sync()});
 }
 if(typeof window.addEventListener==='function')startCloud();
-
-
-
-

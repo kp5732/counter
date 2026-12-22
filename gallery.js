@@ -55,7 +55,7 @@ for(const k of ['x','y','nx','ny','zoom']){
 el('center').onclick=()=>{const s=scene();Object.assign(s,freshScene(s.id,s.image));showGallery();storeGallery()};
 el('photo').onclick=()=>el('image').click();
 el('clear').onclick=()=>{
- const s=scene();if(!s.image||!confirm('Remove this wallpaper from your gallery?'))return;
+ const s=scene();if(!s.image||!confirm('Delete this photo from the gallery? Use Sync settings to copy this change to other devices.'))return;
  gallery=gallery.filter(v=>v!==s);state.photo='plain';showGallery();storeGallery();
 };
 el('image').onchange=async e=>{
@@ -69,3 +69,4 @@ el('image').onchange=async e=>{
   state.photo=crypto.randomUUID();gallery.push(freshScene(state.photo,data));showGallery();await storeGallery();
  }catch{alert('Unable to save this wallpaper. Try a smaller JPEG.')}finally{URL.revokeObjectURL(url)}
 };
+

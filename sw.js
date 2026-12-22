@@ -1,5 +1,5 @@
-const cacheName='kp-counter-v3';
-self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(['./','./index.html','./app.webmanifest','./icon192.png','./icon512.png','./sync.js','./gallery.js'])).then(()=>self.skipWaiting())));
+const cacheName='kp-counter-v4';
+self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(['./','./index.html','./app.webmanifest','./icon192.png','./icon512.png','./sync.js?v=4','./gallery.js?v=4'])).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
  if(e.request.method!=='GET'||!e.request.url.startsWith(self.registration.scope))return;
@@ -14,5 +14,7 @@ self.addEventListener('fetch',e=>{
   }
  })());
 });
+
+
 
 

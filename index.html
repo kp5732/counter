@@ -5,64 +5,71 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#161b24"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon192.png"><title>Floating Counter</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#161b24;color:white;font:16px system-ui;display:grid;min-height:100svh;place-items:center}
-main{width:min(100%,440px);padding:20px;min-width:0}
-section,header,footer{display:flex;align-items:center;gap:8px;margin:14px 0}
-button,select,input{font:600 16px system-ui;border:0;border-radius:12px;padding:11px;background:color-mix(in srgb,currentColor 12%,transparent);color:inherit;min-height:46px;min-width:0;text-align:center;touch-action:manipulation}
-select,#play,#hold{flex:1}option{color:black}#num{font-size:clamp(24px,18vw,82px);font-weight:700;text-align:center;letter-spacing:-.04em;overflow-wrap:anywhere;padding:24px 0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-p{text-align:center;margin:0 0 24px;opacity:.8}#hold{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}button.on,#play{background:#6eedc3;color:#102522}
-input[type=number]{width:100%;margin-top:6px}label{font-size:14px;flex:1}#speed{min-width:82px}#summary{justify-content:space-between}footer{justify-content:space-between}input[type=color]{vertical-align:middle;padding:4px;width:45px}
-article{border-top:1px solid #8886;padding:12px 0}small{display:block;opacity:.8;margin-top:4px}summary{padding:12px 0;cursor:pointer}
-.focus main>:not(#num){display:none}#error{color:#f66}
-
-body::before{content:"";position:fixed;inset:0;background:var(--photo) center/cover no-repeat;opacity:.5;z-index:-1}
-body{isolation:isolate}main{width:min(100%,460px);padding:18px}#num{cursor:pointer;line-height:1.1;font-variant-numeric:tabular-nums}
-.focus main{width:100%;padding:0}.focus #num{display:grid;place-items:center;height:100dvh;width:100%;padding:0;font-size:min(24vw,55vh)}
-details{border-top:1px solid #8886}summary{font-weight:600}input[type=checkbox]{min-height:0;width:19px;height:19px;vertical-align:middle;accent-color:#3ab499}
-input[type=range]{width:100%;padding:0}#edit{padding:7px}#total{overflow-wrap:anywhere}#mode{max-width:100%;width:100%}#num:active{opacity:.7}
-#hold,#play{padding-inline:4px}button:active{transform:scale(.97)}#summary{flex-wrap:wrap}
-
-body::before,#preview::before{background-position:var(--anchor,center);transform:scale(var(--zoom,1));transform-origin:var(--anchor,center)}
-body::before{display:none}#back,#preview{position:relative;overflow:hidden;pointer-events:none}
-#back{position:fixed;inset:0;z-index:-1;opacity:.52}.focus #back{opacity:.85}
+*{box-sizing:border-box}body{margin:0;background:#161b24;color:white;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;isolation:isolate;--mint:#78edc8;--panel:color-mix(in srgb,currentColor 9%,transparent);--line:color-mix(in srgb,currentColor 16%,transparent)}
+button,select,input{border:0;background:var(--panel);color:inherit;font-family:inherit;font-size:16px;font-weight:600;min-width:0;min-height:46px;padding:0 14px;border-radius:14px;touch-action:manipulation;cursor:pointer}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px}button:active{transform:scale(.97)}button:disabled{opacity:.46}svg{width:21px;height:21px;flex-shrink:0}
+[hidden]{display:none!important}button,select,#num{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}select{max-width:100%;flex:1}option{color:#131e26}
+main{width:min(100%,480px);min-height:100svh;margin:auto;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));gap:16px}
+header,section,footer,.bar{display:flex;align-items:center;gap:10px}header button,#exit,.bar button{width:46px;padding:0}
+#profile{font-weight:650;text-align:left;padding-left:12px}#badge{font-size:12px;letter-spacing:.03em;opacity:.78}#badge:before{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;margin-right:7px}#badge[data-state="Synced"]:before{background:#48c59d}
+#face{flex:1;display:grid;align-content:center;text-align:center;padding:18px 0;gap:2px}#sessionLabel{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:650;opacity:.68}
+#num{font-size:min(27vw,122px);line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.055em;touch-action:none;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:124px}
+#num:active{opacity:.84}#status{font-size:15px;margin:2px 0 0;opacity:.8}
+#modes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#modes button{padding:0;min-height:62px;font-size:15px;border-radius:19px}#hold{touch-action:none}button.on{background:var(--mint);color:#0b342c}
+#pace{justify-content:space-between;padding:6px 4px 6px 12px}#pace label{font-size:14px;opacity:.75}#pace button{width:54px;font-size:23px}#speed{width:78px;text-align:center;font-variant-numeric:tabular-nums;font-weight:650;user-select:none}
+#summary{justify-content:space-between;border-top:1px solid var(--line);padding-top:18px}#total{font-size:21px;letter-spacing:-.03em;overflow-wrap:anywhere}
+footer{justify-content:space-between}#reset{font-size:14px;opacity:.8;background:none;padding:0 4px;min-height:40px}
+dialog{padding:0;width:min(96vw,470px);border:1px solid #374051;border-radius:24px;color:#f5f7fc;background:#191f2b;max-height:90dvh;overscroll-behavior:contain;scrollbar-width:thin}
+dialog::backdrop{background:#060911a8;backdrop-filter:blur(5px)}.bar{padding:14px 18px;background:#191f2b;position:sticky;top:0;z-index:2;justify-content:space-between;border-bottom:1px solid #ffffff20}h2{font-size:21px;margin:0}
+.inside{padding:6px 18px 22px}details,article{border-bottom:1px solid #ffffff1f}summary{padding:18px 2px;cursor:pointer;font-weight:600}details[open]{padding-bottom:16px}details[open] summary{color:var(--mint)}details section,article{margin:8px 0;flex-wrap:wrap}details section>*{flex:1}small{display:block;line-height:1.5;font-size:13px;opacity:.75;overflow-wrap:anywhere}
+label{font-size:14px}input[type=number]{width:100px;text-align:center}input[type=color]{width:55px;padding:5px;vertical-align:middle}input[type=checkbox]{vertical-align:middle;min-height:20px;height:20px;width:20px;accent-color:#43c499}input[type=range]{width:100%;padding:0;accent-color:#6aedc1}
+#cloud section button{font-size:14px;flex-basis:115px}article{display:flex;align-items:center;justify-content:space-between;padding:12px 0;gap:10px}article button,.danger{color:#ffaaa2;background:#fe786b12;font-size:14px}#error:empty{display:none}#error{color:#ff917d}
+#back,#preview{position:relative;overflow:hidden;pointer-events:none}#back{position:fixed;inset:0;z-index:-1;opacity:.44}.focus #back{opacity:.84}
 #back::before,#preview::before{content:"";position:absolute;inset:0;background:var(--photo) var(--anchor,center)/cover no-repeat;transform:scale(var(--zoom,1));transform-origin:var(--anchor,center)}
-#preview{height:170px;border-radius:14px;margin:12px 0;font-weight:700;font-size:40px}
-#preview span,.focus #num span{position:absolute;top:var(--ny,50%);left:var(--nx,50%);transform:var(--shift,translate(-50%,-50%));white-space:nowrap}
-.focus #num{position:relative;display:block}.focus{overflow:hidden}
-#gallery{display:flex;gap:8px;overflow-x:auto;padding:5px}#gallery button{min-width:62px;height:70px;background-size:cover;background-position:center}
-.chosen{outline:2px solid #44d8b2}#cloud section{flex-wrap:wrap}#cloud button{flex:1;font-size:14px}#cloudState{overflow-wrap:anywhere}#cloud{margin-top:12px}
-#sessionLabel{text-align:center;margin:18px 0 0;font-size:14px;font-weight:600}#num{padding:6px 0 16px}#profile{text-align:left;text-overflow:ellipsis}
+#preview{height:155px;border-radius:14px;margin:12px 0;font-weight:700;font-size:40px}
+#preview span,.focus #digits{position:absolute;top:var(--ny,50%);left:var(--nx,50%);transform:var(--shift,translate(-50%,-50%));white-space:nowrap}
+#gallery{display:flex;gap:8px;overflow-x:auto;padding:5px}#gallery button{min-width:62px;height:70px;background-size:cover;background-position:center}.chosen{outline:2px solid #44d8b2}
+#exit,.focus main>:not(#face),.focus #face>:not(#num){display:none}.focus main,.focus #face{display:block;padding:0;width:100%;max-width:none}.focus #num{position:fixed;inset:0;font-size:min(28vw,60vh);min-height:0}.focus{overflow:hidden}.focus #exit{display:flex;position:fixed;right:12px;top:max(12px,env(safe-area-inset-top));z-index:5;background:#11182755;color:white;opacity:.75}
+@media(max-width:360px){main{padding-inline:12px}#modes button{gap:3px}#pace label{display:none}}
+@media(min-height:850px){main{padding-block:38px}}
 </style>
 <div id="back"></div><main>
-<header><select id="profile" aria-label="Profile"></select><button id="add">New</button><button id="rename">Rename</button></header>
-<select id="mode" aria-label="Touch mode"><option value="auto">Auto · touch number to start or pause</option><option value="tap">Tap · one count per touch</option></select><small id="sessionLabel">This session</small><div id="num" role="button" tabindex="0"><span id="digits">0</span></div>
-<p id="status"></p>
-<section><button id="play">Play</button><button id="hold">Hold to count</button></section>
-<section><label>Base / min<input type="number" id="rate" min="1" max="99999" inputmode="numeric"></label>
-<div>Speed<section style="margin:6px 0 0"><button id="minus">−</button><button id="speed"></button><button id="plus">+</button></section></div></section>
-<section id="summary"><strong id="total"></strong><button id="edit">Edit total</button><button id="reset">Reset display</button></section>
-<footer><label>BG <input type="color" id="bg"></label><label>Digits <input type="color" id="ink"></label><button id="focus">Only count</button></footer>
-<small>Double-tap to leave the counter-only view.</small>
-<details><summary>Sound, vibration &amp; wallpaper</summary>
-<section><label><input type="checkbox" id="sound"> Tick sound</label><label><input type="checkbox" id="vibe"> Vibration</label></section>
+<header><select id="profile" aria-label="Profile"></select><button id="focus" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.4 2.1 1.2 2.4-.7 2 3.5-1.8 1.8v3.6l1.8 1.8-2 3.5-2.4-.7-2.1 1.2L14 22h-4l-.6-2.4-2.1-1.2-2.4.7-2-3.5 1.8-1.8v-3.6L2.9 8.4l2-3.5 2.4.7 2.1-1.2z"/></svg></button></header>
+<div id="face"><div id="sessionLabel">This session</div><div id="num" role="button" aria-label="Counter" tabindex="0"><span id="digits">0</span></div><p id="status"></p></div>
+<section id="modes"><button id="play"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 4 12 8-12 8z"/></svg><span id="playText">Auto</span></button><button id="hold"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Hold</button><button id="tap"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V7a2 2 0 1 1 4 0v6l2-1 5 2v4l-2 4H9l-5-7q-1-3 2-2l2 2zm-4-4a6 6 0 0 1 12 0"/></svg>Tap</button></section>
+<section id="pace"><label>Speed</label><button id="minus" aria-label="Slower">−</button><output id="speed"></output><button id="plus" aria-label="Faster">+</button></section>
+<section id="summary"><strong id="total"></strong><button id="historyOpen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>History</button></section>
+<footer><span id="badge">Local</span><button id="reset">Reset display</button></footer><div id="error"></div>
+</main>
+<button id="exit" aria-label="Exit full screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></svg></button>
+<dialog id="settings"><div class="bar"><h2>Settings</h2><button id="closeSettings" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div class="inside">
+<details><summary>Counting speed</summary><section><label for="rate">Base count per minute</label><input type="number" id="rate" min="1" max="99999" inputmode="numeric"></section><button id="resetSpeed">Reset speed to 1.00×</button><select id="mode" hidden><option value="auto">Auto</option><option value="tap">Tap</option></select></details>
+<details><summary>Profiles &amp; total</summary><section><button id="add">New profile</button><button id="rename">Rename</button></section><button id="edit">Edit total</button></details>
+<details><summary>Sound &amp; vibration</summary><section><label><input type="checkbox" id="sound"> Tick sound</label><button id="testTone">Test sound</button></section>
+<label>Volume<input type="range" min="1" max="100" id="volume"></label><small id="soundNote">Adjust media volume if you don't hear a tick.</small>
+<section id="vibeRow"><label><input type="checkbox" id="vibe"> Vibration</label></section>
 <label id="pulse">Pulse length <output id="length"></output><input type="range" id="ms" min="10" max="200" step="10"></label>
-<small id="support"></small>
-<section><button id="photo">Choose wallpaper</button><button id="clear">Remove</button></section>
+<small id="support"></small></details>
+<details><summary>Colors &amp; wallpapers</summary><section><label>Background <input type="color" id="bg"></label><label>Digits <input type="color" id="ink"></label></section>
+<section><button id="photo">Choose wallpaper</button><button id="clear">Delete photo</button></section>
 <input hidden type="file" id="image" accept="image/*">
 <div id="gallery"></div><div id="preview"><span>123</span></div>
 <label>Wallpaper zoom<input id="zoom" type="range" min="100" max="400"></label>
 <section><label>Photo left / right<input type="range" id="x"></label><label>Photo up / down<input type="range" id="y"></label></section>
 <section><label>Number left / right<input type="range" id="nx"></label><label>Number up / down<input type="range" id="ny"></label></section>
 <button id="center">Reset placement</button></details>
-<details id="cloud"><summary>Google sync · <span id="badge">Local</span></summary>
+
+<details id="cloud"><summary>Google sync</summary>
 <small id="cloudState">Sign in with the same Google account on each device. Existing local history will merge with your account.</small>
 <section><button id="signin">Sign in with Google</button><button id="syncNow" hidden>Sync now</button><button id="sendSettings" hidden>Sync settings</button></section>
-<small>Each profile has its own total. Select the same profile on each device to count together. Counts sync automatically. Sync settings sends appearance, wallpapers and speed to your other devices, replacing their settings.</small></details>
+<small>Each profile has its own total. Selecting a profile switches it on your signed-in devices. Counts sync automatically. Sync settings sends appearance, wallpapers and speed to your other devices, replacing their settings.</small></details>
 <details><summary>Import &amp; export</summary><small>Move profiles, sessions, adjustments and speed between devices. Import replaces the current data.</small>
 <section><button id="export">Export JSON</button><button id="import">Import JSON</button></section><input hidden type="file" id="file" accept=".json,application/json"></details>
-<div id="error"></div>
-<details id="history"><summary>Session history</summary><small id="correction"></small><div id="list"></div></details>
-<small id="offline"></small></main>
+
+<details><summary>How to count</summary><small>Auto starts or pauses counting. Hold counts while pressed. Choose Tap, then touch the number once per count. In full screen, double-tap to start or stop Auto. Tap mode counts every touch. Use the top corner to exit.</small></details>
+<small id="offline"></small></div></dialog>
+<dialog id="history"><div class="bar"><h2 id="historyName">History</h2><button id="closeHistory" aria-label="Close history"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div class="inside"><small id="correction"></small><div id="list"></div>
+<section><button class="danger" id="clearProfile">Clear profile history</button><button class="danger" id="clearAll">Clear all profiles’ history</button></section></div></dialog>
 <script>
 'use strict';
 const el=id=>document.getElementById(id), key='floating-counter-v1';
@@ -98,14 +105,33 @@ function tick(){
  last=now;
 }
 function historyView(){
- const box=el('list');box.replaceChildren();
- for(const r of active().rows){
-  const item=document.createElement('article'),dates=document.createElement('small');
-  item.textContent=r.count.toLocaleString()+' counts · '+(r.device||'Earlier session');
+ const a=active(),box=el('list');box.replaceChildren();
+ el('historyName').textContent=a.name+' · '+total().toLocaleString();
+ for(const r of a.rows){
+  const item=document.createElement('article'),label=document.createElement('div'),dates=document.createElement('small'),button=document.createElement('button');
+  label.textContent=r.count.toLocaleString()+' · '+(r.device||'Earlier session');
   dates.textContent=stamp(r.start)+' – '+(r===session().row?'Now':stamp(r.end));
-  item.append(dates);box.append(item);
+  button.textContent='Delete';button.onclick=()=>removeHistory([a],r);
+  label.append(dates);item.append(label,button);box.append(item);
  }
 }
+function removeHistory(profiles,row){
+ const msg=row?'Delete this session and subtract its '+row.count+' counts?':profiles.length===1?'Clear history and reset the total for '+profiles[0].name+'?':'Delete every profile’s history and reset all totals?';
+ if(!confirm(msg+' This also applies to synced devices.'))return;
+ pause();state.removed ||= {};
+ for(const a of profiles){
+  identify(a);
+  if(row&&a.adjustment<0&&total()<row.count){alert('Adjust the total first to avoid a negative balance.');return}
+  for(const r of row?[row]:[...a.rows,...a.edits])state.removed[r.id]=a.pid;
+ }
+ applyRemovals();setup();sync();
+}
+el('clearProfile').onclick=()=>removeHistory([active()]);
+el('clearAll').onclick=()=>removeHistory(state.profiles);
+el('gear').onclick=()=>el('settings').showModal();
+el('closeSettings').onclick=()=>el('settings').close();
+el('historyOpen').onclick=()=>{historyView();el('history').showModal()};
+el('closeHistory').onclick=()=>el('history').close();
 function profileCaption(a){
  const s=current.get(a);
  const n=(s?s.prior+s.row.count:a.rows.reduce((sum,row)=>sum+row.count,0))+(a.adjustment||0);
@@ -129,7 +155,10 @@ function render(){
  el('total').textContent='Total '+total().toLocaleString();
  el('speed').textContent=(state.speed/100).toFixed(2)+'×';
  el('status').textContent=(playing||holding?'Counting':'Paused')+' · '+state.rate*state.speed/100+' / min';
- el('play').textContent=playing?'Pause':'Play';
+ el('playText').textContent=playing?'Pause':'Auto';
+ el('play').classList.toggle('on',playing);
+ el('tap').classList.toggle('on',state.mode==='tap');
+ if(state.mode==='tap')el('status').textContent='Tap the number to count';
  el('hold').classList.toggle('on',holding);
  el("correction").textContent="Manual adjustment   "+(active().adjustment||0);if(el("history").open)historyView();
 }
@@ -142,18 +171,18 @@ function setup(){
  render();save();
 }
 function pause(){tick();playing=holding=false;render();save()}
-el('profile').onchange=e=>{const next=Number(e.target.value);pause();state.index=next;setup()};
+el('profile').onchange=e=>{const next=Number(e.target.value);tick();state.index=next;setup();chooseProfile()};
 for(const id of ['add','rename'])el(id).onclick=()=>{
  pause();const create=id==='add',name=prompt('Profile name',create?'Profile '+(state.profiles.length+1):active().name)?.trim();
  if(!name)return;if(name.length>128)return alert("Use at most 128 characters");
  if(state.profiles.some(a=>(create||a!==active())&&a.name.toLowerCase()===name.toLowerCase()))return alert('Choose a unique name');
  if(create)state.index=state.profiles.push({name,rows:[],tracked:true})-1;else {active().name=name;active().renamed=true;}
- setup();
+ setup();if(create)chooseProfile();
 };
-el('play').onclick=()=>{unlock();tick();playing=!playing;holding=false;render()};
-el('hold').onpointerdown=e=>{unlock();tick();e.target.setPointerCapture(e.pointerId);playing=false;holding=true;render()};
+el('play').onclick=()=>{unlock();tick();state.mode='auto';playing=!playing;holding=false;render();save()};
+el('hold').onpointerdown=e=>{unlock();tick();state.mode='auto';el('hold').setPointerCapture(e.pointerId);playing=false;holding=true;render()};
 el('hold').onlostpointercapture=()=>{if(holding)pause()};
-for(const id of ['minus','plus','speed'])el(id).onclick=()=>{tick();state.speed=id==='speed'?100:Math.max(0,Math.min(200,state.speed+(id==='plus'?1:-1)));render();save()};
+for(const id of ['minus','plus','resetSpeed'])el(id).onclick=()=>{tick();state.speed=id==='resetSpeed'?100:Math.max(0,Math.min(200,(Math.round(state.speed/10)+(id==='plus'?1:-1))*10));render();save()};
 el('rate').onchange=e=>{tick();state.rate=Math.min(99999,Math.max(1,Math.round(+e.target.value)));setup()};
 for(const id of ['bg','ink'])el(id).onchange=e=>{state[id]=e.target.value;setup()};
 el('reset').onclick=()=>{tick();session().offset=session().row.count;render();save()};
@@ -170,43 +199,65 @@ el('edit').onclick=()=>{
  pause();const v=prompt('Enter a new total, +10 to add, or -10 to subtract',String(total()));
  if(v!==null&&!adjust(v.trim()))alert('Enter a whole number. Total cannot go below zero.');
 };
-let audio;
-function unlock(){
- if(!state.sound)return;
- try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume()}catch{el('error').textContent='Sound unavailable'}
+let audio,playingNote=0;
+function unlock(force=false){
+ if(!state.sound&&!force)return;
+ try{
+  if(navigator.audioSession)try{navigator.audioSession.type='playback'}catch{}
+  if(!audio||audio.state==='closed')audio=new (window.AudioContext||window.webkitAudioContext)();
+  if(audio.state!=='running')audio.resume().catch(()=>el('soundNote').textContent='Tap Test sound again to enable playback.');
+ }catch{el('soundNote').textContent='Audio is unavailable in this browser.'}
+}
+function tone(force=false){
+ if(!state.sound&&!force)return;
+ unlock(force);if(!audio)return;
+ const t=audio.currentTime;
+ if(!force&&t<playingNote)return;
+ playingNote=t+.026;
+ const o=audio.createOscillator(),g=audio.createGain();
+ o.type='sine';o.frequency.setValueAtTime(1250,t);o.frequency.exponentialRampToValueAtTime(680,t+.065);
+ g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime((state.volume||65)*.004,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+.095);
+ o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.10);
 }
 function feedback(){
  if(state.vibe&&navigator.vibrate)navigator.vibrate(state.ms||40);
- if(!state.sound||!audio)return;
- const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
- o.frequency.value=950;g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.0001,t+.04);
- o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.045);
+ tone();
 }
+el('testTone').onclick=()=>tone(true);
+el('volume').value=state.volume||65;
+el('volume').oninput=e=>{state.volume=Number(e.target.value)};
+el('volume').onchange=()=>{tone(true);save()};
 for(const id of ['sound','vibe']){
  el(id).checked=!!state[id];
- el(id).onchange=e=>{state[id]=e.target.checked;unlock();if(state[id])feedback();save()};
+ el(id).onchange=e=>{
+  state[id]=e.target.checked;
+  if(id==='sound'&&state.sound)tone(true);
+  if(id==='vibe'&&state.vibe)navigator.vibrate?.(state.ms||40);
+  save();
+ };
 }
-el('ms').value=state.ms||40;
-el('length').textContent=el('ms').value+' ms';
+el('ms').value=state.ms||40;el('length').textContent=el('ms').value+' ms';
 el('ms').oninput=e=>{state.ms=Number(e.target.value);el('length').textContent=state.ms+' ms';save()};
 el('ms').onchange=()=>{if(state.vibe)navigator.vibrate?.(state.ms)};
 if(!navigator.vibrate){
- el('vibe').disabled=true;el('vibe').checked=false;el('pulse').hidden=true;
- el('support').textContent='This browser does not support vibration.';
+ el('vibeRow').hidden=true;el('pulse').hidden=true;
+ el('support').textContent='Vibration is unavailable in this browser. iPhone web apps do not support it.';
 }
 el('mode').value=state.mode||'auto';
-el('mode').onchange=e=>{pause();state.mode=e.target.value;save()};
+el('mode').onchange=e=>{pause();state.mode=e.target.value;render();save()};
+el('tap').onclick=()=>{unlock();if(state.mode==='tap')return touch();pause();state.mode='tap';render();save()};
 function touch(){
  if(state.mode!=='tap'){el('play').onclick();return}
- pause();session().row.count++;feedback();render();save();
+ session().row.count++;feedback();render();save();
 }
-let pending=null;
-el('focus').onclick=()=>{document.body.classList.add('focus');window.scrollTo(0,0)};
+let lastTouch=-Infinity;
+el('focus').onclick=()=>{unlock();lastTouch=-Infinity;document.body.classList.add('focus');window.scrollTo(0,0)};
+el('exit').onclick=()=>{lastTouch=-Infinity;document.body.classList.remove('focus')};
 el('num').onclick=()=>{
  unlock();
- if(!document.body.classList.contains('focus'))return touch();
- if(pending!==null){clearTimeout(pending);pending=null;document.body.classList.remove('focus');return}
- pending=setTimeout(()=>{pending=null;touch()},300);
+ if(state.mode==='tap'||!document.body.classList.contains('focus'))return touch();
+ const now=performance.now();
+ if(now-lastTouch<=350){lastTouch=-Infinity;touch()}else lastTouch=now;
 };
 el('num').onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();touch()}};
 function backup(){
@@ -236,7 +287,7 @@ function restore(data){
  const next=validate(data);
  if(!confirm('Replace all local profiles with '+next.profiles.length+' imported profiles? Export first to keep your current data.'))return;
  localStorage.setItem(key,JSON.stringify({...state,...next}));
- Object.assign(state,next);start=Date.now();current.clear();setup();
+ Object.assign(state,next);state.speed=Math.round(state.speed/10)*10;start=Date.now();current.clear();setup();
 }
 el('export').onclick=()=>{
  pause();const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(backup())],{type:'application/json'}));
@@ -247,19 +298,16 @@ el('file').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;e.target.value='';
  try{if(f.size>1e7)throw Error('File too large');restore(JSON.parse(await f.text()))}catch(err){alert('Import failed. '+err.message)}
 };
-el('history').ontoggle=historyView;
-function leave(){clearTimeout(pending);pending=null;pause()}
+
+function leave(){lastTouch=-Infinity;pause()}
 document.onvisibilitychange=()=>{if(document.hidden)leave()};
 window.onpagehide=leave;
+state.speed=Math.round(state.speed/10)*10;
 setup();setInterval(tick,40);setInterval(()=>{if(!document.hidden)save()},5000);
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
  navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>el('offline').textContent='Ready offline · Data stays on this device').catch(()=>el('offline').textContent='Offline cache unavailable');
 }
 </script>
-<script src="./gallery.js"></script><script src="./sync.js"></script></html>
-
-
-
-
+<script src="./gallery.js?v=4"></script><script src="./sync.js?v=4"></script></html>
 
 
