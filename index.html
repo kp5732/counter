@@ -31,10 +31,11 @@ body::before{display:none}#back,#preview{position:relative;overflow:hidden;point
 .focus #num{position:relative;display:block}.focus{overflow:hidden}
 #gallery{display:flex;gap:8px;overflow-x:auto;padding:5px}#gallery button{min-width:62px;height:70px;background-size:cover;background-position:center}
 .chosen{outline:2px solid #44d8b2}#cloud section{flex-wrap:wrap}#cloud button{flex:1;font-size:14px}#cloudState{overflow-wrap:anywhere}#cloud{margin-top:12px}
+#sessionLabel{text-align:center;margin:18px 0 0;font-size:14px;font-weight:600}#num{padding:6px 0 16px}#profile{text-align:left;text-overflow:ellipsis}
 </style>
 <div id="back"></div><main>
 <header><select id="profile" aria-label="Profile"></select><button id="add">New</button><button id="rename">Rename</button></header>
-<select id="mode" aria-label="Touch mode"><option value="auto">Auto · touch number to start or pause</option><option value="tap">Tap · one count per touch</option></select><div id="num" role="button" tabindex="0"><span id="digits">0</span></div>
+<select id="mode" aria-label="Touch mode"><option value="auto">Auto · touch number to start or pause</option><option value="tap">Tap · one count per touch</option></select><small id="sessionLabel">This session</small><div id="num" role="button" tabindex="0"><span id="digits">0</span></div>
 <p id="status"></p>
 <section><button id="play">Play</button><button id="hold">Hold to count</button></section>
 <section><label>Base / min<input type="number" id="rate" min="1" max="99999" inputmode="numeric"></label>
@@ -56,7 +57,7 @@ body::before{display:none}#back,#preview{position:relative;overflow:hidden;point
 <details id="cloud"><summary>Google sync · <span id="badge">Local</span></summary>
 <small id="cloudState">Sign in with the same Google account on each device. Existing local history will merge with your account.</small>
 <section><button id="signin">Sign in with Google</button><button id="syncNow" hidden>Sync now</button><button id="sendSettings" hidden>Sync settings</button></section>
-<small>Counts sync automatically. Sync settings sends appearance, wallpapers and speed to your other devices, replacing their settings.</small></details>
+<small>Each profile has its own total. Select the same profile on each device to count together. Counts sync automatically. Sync settings sends appearance, wallpapers and speed to your other devices, replacing their settings.</small></details>
 <details><summary>Import &amp; export</summary><small>Move profiles, sessions, adjustments and speed between devices. Import replaces the current data.</small>
 <section><button id="export">Export JSON</button><button id="import">Import JSON</button></section><input hidden type="file" id="file" accept=".json,application/json"></details>
 <div id="error"></div>
@@ -105,9 +106,26 @@ function historyView(){
   item.append(dates);box.append(item);
  }
 }
+function profileCaption(a){
+ const s=current.get(a);
+ const n=(s?s.prior+s.row.count:a.rows.reduce((sum,row)=>sum+row.count,0))+(a.adjustment||0);
+ return a.name+" · "+n.toLocaleString();
+}
+function refreshProfiles(){
+ const list=el("profile");
+ if(list.options.length!==state.profiles.length)list.replaceChildren(...state.profiles.map((a,i)=>new Option(profileCaption(a),i)));
+ for(const [i,a] of state.profiles.entries()){
+  const caption=profileCaption(a);
+  if(list.options[i].text!==caption)list.options[i].text=caption;
+ }
+ list.value=state.index;
+}
 function render(){
  const s=session();
  const shown=(s.row.count-s.offset).toLocaleString();el('digits').textContent=shown;el('digits').style.fontSize='min(1em,'+(138/Math.max(1,shown.length))+'vw)';
+ const selected=el("profile").options[state.index];
+ if(selected&&selected.text!==profileCaption(active()))selected.text=profileCaption(active());
+ el("sessionLabel").textContent=s.offset?"Since reset":"This session";
  el('total').textContent='Total '+total().toLocaleString();
  el('speed').textContent=(state.speed/100).toFixed(2)+'×';
  el('status').textContent=(playing||holding?'Counting':'Paused')+' · '+state.rate*state.speed/100+' / min';
@@ -116,8 +134,7 @@ function render(){
  el("correction").textContent="Manual adjustment   "+(active().adjustment||0);if(el("history").open)historyView();
 }
 function setup(){
- el('profile').replaceChildren(...state.profiles.map((a,i)=>new Option(a.name,i)));
- el('profile').value=state.index;
+ refreshProfiles();
  for(const id of ['rate','ink','bg'])el(id).value=state[id];
  document.body.style.backgroundColor=state.bg;el("preview").style.backgroundColor=state.bg;el("preview").style.color=state.ink;el('num').style.color=state.ink;
  const [r,g,b]=state.bg.slice(1).match(/../g).map(x=>parseInt(x,16));
@@ -125,7 +142,7 @@ function setup(){
  render();save();
 }
 function pause(){tick();playing=holding=false;render();save()}
-el('profile').onchange=e=>{pause();state.index=Number(e.target.value);setup()};
+el('profile').onchange=e=>{const next=Number(e.target.value);pause();state.index=next;setup()};
 for(const id of ['add','rename'])el(id).onclick=()=>{
  pause();const create=id==='add',name=prompt('Profile name',create?'Profile '+(state.profiles.length+1):active().name)?.trim();
  if(!name)return;if(name.length>128)return alert("Use at most 128 characters");
@@ -240,6 +257,8 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
 }
 </script>
 <script src="./gallery.js"></script><script src="./sync.js"></script></html>
+
+
 
 
 

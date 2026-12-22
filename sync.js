@@ -96,7 +96,7 @@ async function sync(){
   }
   for(const a of state.profiles)if(remote[a.pid]?.name===a.name)a.renamed=false;
   if(!push&&!state.sendSettings&&remote.settings&&remote.settings.pid!==state.revision)await applySettings(await db('settings.json'));
-  el('profile').replaceChildren(...state.profiles.map((a,i)=>new Option(a.name,i)));el('profile').value=state.index;
+  if(typeof refreshProfiles==="function")refreshProfiles();else {el("profile").replaceChildren(...state.profiles.map((a,i)=>new Option(a.name,i)));el("profile").value=state.index;}
   save();render();cloudStatus('Synced',user.email+' · '+deviceName()+' · '+new Date().toLocaleTimeString('en-US'));
  }catch(e){cloudStatus('Pending',e.message+' · Saved locally. Retrying automatically.')}
  finally{busy=false}
@@ -121,7 +121,7 @@ async function connect(){
 }
 function startCloud(){
  state.profiles.forEach(identify);
- el('syncNow').onclick=sync;
+ el('syncNow').onclick=()=>{if(!busy){cursor=0;sync()}};
  el('sendSettings').onclick=()=>{if(confirm('Replace settings and saved wallpapers on your other devices?')){state.sendSettings=Date.now();save();cloudStatus('Queued','Settings will upload when connected.');sync()}};
  el('signin').onclick=connect;connect();
  setInterval(()=>{if(!document.hidden)sync()},15000);
@@ -129,5 +129,7 @@ function startCloud(){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();else if(signed)sync()});
 }
 if(typeof window.addEventListener==='function')startCloud();
+
+
 
 

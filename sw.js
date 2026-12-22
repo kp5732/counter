@@ -1,4 +1,4 @@
-const cacheName='kp-counter-v2';
+const cacheName='kp-counter-v3';
 self.addEventListener('install',e=>e.waitUntil(caches.open(cacheName).then(c=>c.addAll(['./','./index.html','./app.webmanifest','./icon192.png','./icon512.png','./sync.js','./gallery.js'])).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
@@ -14,4 +14,5 @@ self.addEventListener('fetch',e=>{
   }
  })());
 });
+
 
