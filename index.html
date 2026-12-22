@@ -21,10 +21,20 @@ body{isolation:isolate}main{width:min(100%,460px);padding:18px}#num{cursor:point
 details{border-top:1px solid #8886}summary{font-weight:600}input[type=checkbox]{min-height:0;width:19px;height:19px;vertical-align:middle;accent-color:#3ab499}
 input[type=range]{width:100%;padding:0}#edit{padding:7px}#total{overflow-wrap:anywhere}#mode{max-width:100%;width:100%}#num:active{opacity:.7}
 #hold,#play{padding-inline:4px}button:active{transform:scale(.97)}#summary{flex-wrap:wrap}
+
+body::before,#preview::before{background-position:var(--anchor,center);transform:scale(var(--zoom,1));transform-origin:var(--anchor,center)}
+body::before{display:none}#back,#preview{position:relative;overflow:hidden;pointer-events:none}
+#back{position:fixed;inset:0;z-index:-1;opacity:.52}.focus #back{opacity:.85}
+#back::before,#preview::before{content:"";position:absolute;inset:0;background:var(--photo) var(--anchor,center)/cover no-repeat;transform:scale(var(--zoom,1));transform-origin:var(--anchor,center)}
+#preview{height:170px;border-radius:14px;margin:12px 0;font-weight:700;font-size:40px}
+#preview span,.focus #num span{position:absolute;top:var(--ny,50%);left:var(--nx,50%);transform:var(--shift,translate(-50%,-50%));white-space:nowrap}
+.focus #num{position:relative;display:block}.focus{overflow:hidden}
+#gallery{display:flex;gap:8px;overflow-x:auto;padding:5px}#gallery button{min-width:62px;height:70px;background-size:cover;background-position:center}
+.chosen{outline:2px solid #44d8b2}#cloud section{flex-wrap:wrap}#cloud button{flex:1;font-size:14px}#cloudState{overflow-wrap:anywhere}#cloud{margin-top:12px}
 </style>
-<main>
+<div id="back"></div><main>
 <header><select id="profile" aria-label="Profile"></select><button id="add">New</button><button id="rename">Rename</button></header>
-<select id="mode" aria-label="Touch mode"><option value="auto">Auto · touch number to start or pause</option><option value="tap">Tap · one count per touch</option></select><div id="num" role="button" tabindex="0">0</div>
+<select id="mode" aria-label="Touch mode"><option value="auto">Auto · touch number to start or pause</option><option value="tap">Tap · one count per touch</option></select><div id="num" role="button" tabindex="0"><span id="digits">0</span></div>
 <p id="status"></p>
 <section><button id="play">Play</button><button id="hold">Hold to count</button></section>
 <section><label>Base / min<input type="number" id="rate" min="1" max="99999" inputmode="numeric"></label>
@@ -37,7 +47,16 @@ input[type=range]{width:100%;padding:0}#edit{padding:7px}#total{overflow-wrap:an
 <label id="pulse">Pulse length <output id="length"></output><input type="range" id="ms" min="10" max="200" step="10"></label>
 <small id="support"></small>
 <section><button id="photo">Choose wallpaper</button><button id="clear">Remove</button></section>
-<input hidden type="file" id="image" accept="image/*"></details>
+<input hidden type="file" id="image" accept="image/*">
+<div id="gallery"></div><div id="preview"><span>123</span></div>
+<label>Wallpaper zoom<input id="zoom" type="range" min="100" max="400"></label>
+<section><label>Photo left / right<input type="range" id="x"></label><label>Photo up / down<input type="range" id="y"></label></section>
+<section><label>Number left / right<input type="range" id="nx"></label><label>Number up / down<input type="range" id="ny"></label></section>
+<button id="center">Reset placement</button></details>
+<details id="cloud"><summary>Google sync · <span id="badge">Local</span></summary>
+<small id="cloudState">Sign in with the same Google account on each device. Existing local history will merge with your account.</small>
+<section><button id="signin">Sign in with Google</button><button id="syncNow" hidden>Sync now</button><button id="sendSettings" hidden>Sync settings</button></section>
+<small>Counts sync automatically. Sync settings sends appearance, wallpapers and speed to your other devices, replacing their settings.</small></details>
 <details><summary>Import &amp; export</summary><small>Move profiles, sessions, adjustments and speed between devices. Import replaces the current data.</small>
 <section><button id="export">Export JSON</button><button id="import">Import JSON</button></section><input hidden type="file" id="file" accept=".json,application/json"></details>
 <div id="error"></div>
@@ -49,10 +68,16 @@ const el=id=>document.getElementById(id), key='floating-counter-v1';
 const state=JSON.parse(localStorage.getItem(key)||'null')||{profiles:[{name:'Profile 1',rows:[]}],index:0,rate:60,speed:100,bg:'#161b24',ink:'#ffffff'};
 let start=Date.now(),current=new Map(),playing=false,holding=false,last=performance.now();
 const active=()=>state.profiles[state.index];
+function deviceName(){
+ const ua=navigator.userAgent||"";
+ const label=/iPhone/.test(ua)?"iPhone":/Android/.test(ua)?"Android":/iPad/.test(ua)?"iPad":/Windows/.test(ua)?"Windows web":"Browser";
+ state.deviceId ||= crypto.randomUUID().slice(0,5);
+ return label+" · "+state.deviceId;
+}
 function session(){
  const a=active();
  if(!current.has(a)){
-  const row={start,end:start,count:0};
+  const row={start,end:start,count:0,id:"s_"+crypto.randomUUID(),device:deviceName()};
   const prior=a.rows.reduce((n,r)=>n+r.count,0);
   a.rows.unshift(row);current.set(a,{row,prior,offset:0,part:0});
  }
@@ -75,14 +100,14 @@ function historyView(){
  const box=el('list');box.replaceChildren();
  for(const r of active().rows){
   const item=document.createElement('article'),dates=document.createElement('small');
-  item.textContent=r.count.toLocaleString()+' counts';
+  item.textContent=r.count.toLocaleString()+' counts · '+(r.device||'Earlier session');
   dates.textContent=stamp(r.start)+' – '+(r===session().row?'Now':stamp(r.end));
   item.append(dates);box.append(item);
  }
 }
 function render(){
  const s=session();
- el('num').textContent=(s.row.count-s.offset).toLocaleString();
+ const shown=(s.row.count-s.offset).toLocaleString();el('digits').textContent=shown;el('digits').style.fontSize='min(1em,'+(138/Math.max(1,shown.length))+'vw)';
  el('total').textContent='Total '+total().toLocaleString();
  el('speed').textContent=(state.speed/100).toFixed(2)+'×';
  el('status').textContent=(playing||holding?'Counting':'Paused')+' · '+state.rate*state.speed/100+' / min';
@@ -94,7 +119,7 @@ function setup(){
  el('profile').replaceChildren(...state.profiles.map((a,i)=>new Option(a.name,i)));
  el('profile').value=state.index;
  for(const id of ['rate','ink','bg'])el(id).value=state[id];
- document.body.style.backgroundColor=state.bg;el('num').style.color=state.ink;
+ document.body.style.backgroundColor=state.bg;el("preview").style.backgroundColor=state.bg;el("preview").style.color=state.ink;el('num').style.color=state.ink;
  const [r,g,b]=state.bg.slice(1).match(/../g).map(x=>parseInt(x,16));
  document.body.style.color=r*299+g*587+b*114>145000?'#121821':'white';
  render();save();
@@ -105,7 +130,7 @@ for(const id of ['add','rename'])el(id).onclick=()=>{
  pause();const create=id==='add',name=prompt('Profile name',create?'Profile '+(state.profiles.length+1):active().name)?.trim();
  if(!name)return;if(name.length>128)return alert("Use at most 128 characters");
  if(state.profiles.some(a=>(create||a!==active())&&a.name.toLowerCase()===name.toLowerCase()))return alert('Choose a unique name');
- if(create)state.index=state.profiles.push({name,rows:[]})-1;else active().name=name;
+ if(create)state.index=state.profiles.push({name,rows:[],tracked:true})-1;else {active().name=name;active().renamed=true;}
  setup();
 };
 el('play').onclick=()=>{unlock();tick();playing=!playing;holding=false;render()};
@@ -167,41 +192,26 @@ el('num').onclick=()=>{
  pending=setTimeout(()=>{pending=null;touch()},300);
 };
 el('num').onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();touch()}};
-const wallKey=key+'-photo';
-function wallpaper(data){
- document.body.style.setProperty('--photo',data?'url("'+data+'")':'none');
-}
-wallpaper(localStorage.getItem(wallKey));
-el('photo').onclick=()=>el('image').click();
-el('clear').onclick=()=>{localStorage.removeItem(wallKey);wallpaper(null)};
-el('image').onchange=async e=>{
- const f=e.target.files[0];if(!f)return;e.target.value='';
- const url=URL.createObjectURL(f);
- try{
-  const img=new Image();img.src=url;await img.decode();
-  const c=document.createElement('canvas'),scale=Math.min(1,1500/Math.max(img.width,img.height));
-  c.width=img.width*scale;c.height=img.height*scale;
-  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-  const data=c.toDataURL('image/jpeg',.78);localStorage.setItem(wallKey,data);wallpaper(data);
- }catch{alert('Unable to store this photo. Try a smaller JPEG.')}finally{URL.revokeObjectURL(url)}
-};
 function backup(){
  const {profiles,index,rate,speed}=state;
- return {version:1,index,rate,speed,profiles:profiles.map(a=>({name:a.name,adjustment:a.adjustment||0,rows:a.rows}))};
+ return {version:1,index,rate,speed,profiles:profiles.map(a=>({name:a.name,pid:a.pid,edits:a.edits,adjustment:a.adjustment||0,rows:a.rows}))};
 }
 function validate(b){
  const check=v=>{if(!v)throw Error('Invalid counter backup')},num=Number.isSafeInteger;
  check(b.version===1&&Array.isArray(b.profiles)&&num(b.index)&&b.index>=0&&b.index<b.profiles.length&&num(b.rate)&&b.rate>=1&&b.rate<=99999&&num(b.speed)&&b.speed>=0&&b.speed<=200);
  const seen=new Set();
- const profiles=b.profiles.map(({name,adjustment,rows})=>{
+ const validId=x=>typeof x==="string"&&/^[a-zA-Z0-9_-]{1,730}$/.test(x);
+ const profiles=b.profiles.map(({name,adjustment,rows,pid,edits})=>{
   check(typeof name==='string'&&name.trim()&&name.length<=128&&!seen.has(name.toLowerCase())&&num(adjustment)&&Array.isArray(rows));
   seen.add(name.toLowerCase());let sum=0;
-  const clean=rows.map(({start,end,count})=>{
+  check(pid==null||validId(pid));
+  check(edits==null||(Array.isArray(edits)&&edits.every(e=>validId(e.id)&&num(e.count)&&num(e.start)&&typeof e.device==="string")));
+  const clean=rows.map(({start,end,count,id,device})=>{
    check(num(start)&&start>=0&&num(end)&&end>=start&&end<253402300800000&&num(count)&&count>=0);
-   sum+=count;return {start,end,count};
+   check((id==null||validId(id))&&(device==null||typeof device==="string"));sum+=count;return {start,end,count,id,device};
   });
   check(sum<=9e15&&sum+adjustment>=0&&sum+adjustment<=9e15);
-  return {name,adjustment,rows:clean};
+  return {name,adjustment,rows:clean,pid,edits};
  });
  return {profiles,index:b.index,rate:b.rate,speed:b.speed};
 }
@@ -229,5 +239,8 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>el('offline').textContent='Ready offline · Data stays on this device').catch(()=>el('offline').textContent='Offline cache unavailable');
 }
 </script>
-</html>
+<script src="./gallery.js"></script><script src="./sync.js"></script></html>
+
+
+
 
