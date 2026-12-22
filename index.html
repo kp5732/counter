@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#161b24"><link rel="manifest" href="./app.webmanifest"><link rel="apple-touch-icon" href="./icon192.png"><title>Floating Counter</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#161b24;color:white;font:16px system-ui;display:grid;min-height:100svh;place-items:center}
+main{width:min(100%,440px);padding:20px;min-width:0}
+section,header,footer{display:flex;align-items:center;gap:8px;margin:14px 0}
+button,select,input{font:600 16px system-ui;border:0;border-radius:12px;padding:11px;background:color-mix(in srgb,currentColor 12%,transparent);color:inherit;min-height:46px;min-width:0;text-align:center;touch-action:manipulation}
+select,#play,#hold{flex:1}option{color:black}#num{font-size:clamp(24px,18vw,82px);font-weight:700;text-align:center;letter-spacing:-.04em;overflow-wrap:anywhere;padding:24px 0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+p{text-align:center;margin:0 0 24px;opacity:.8}#hold{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}button.on,#play{background:#6eedc3;color:#102522}
+input[type=number]{width:100%;margin-top:6px}label{font-size:14px;flex:1}#speed{min-width:82px}#summary{justify-content:space-between}footer{justify-content:space-between}input[type=color]{vertical-align:middle;padding:4px;width:45px}
+article{border-top:1px solid #8886;padding:12px 0}small{display:block;opacity:.8;margin-top:4px}summary{padding:12px 0;cursor:pointer}
+.focus main>:not(#num){display:none}#error{color:#f66}
+
+body::before{content:"";position:fixed;inset:0;background:var(--photo) center/cover no-repeat;opacity:.5;z-index:-1}
+body{isolation:isolate}main{width:min(100%,460px);padding:18px}#num{cursor:pointer;line-height:1.1;font-variant-numeric:tabular-nums}
+.focus main{width:100%;padding:0}.focus #num{display:grid;place-items:center;height:100dvh;width:100%;padding:0;font-size:min(24vw,55vh)}
+details{border-top:1px solid #8886}summary{font-weight:600}input[type=checkbox]{min-height:0;width:19px;height:19px;vertical-align:middle;accent-color:#3ab499}
+input[type=range]{width:100%;padding:0}#edit{padding:7px}#total{overflow-wrap:anywhere}#mode{max-width:100%;width:100%}#num:active{opacity:.7}
+#hold,#play{padding-inline:4px}button:active{transform:scale(.97)}#summary{flex-wrap:wrap}
+</style>
+<main>
+<header><select id="profile" aria-label="Profile"></select><button id="add">New</button><button id="rename">Rename</button></header>
+<select id="mode" aria-label="Touch mode"><option value="auto">Auto · touch number to start or pause</option><option value="tap">Tap · one count per touch</option></select><div id="num" role="button" tabindex="0">0</div>
+<p id="status"></p>
+<section><button id="play">Play</button><button id="hold">Hold to count</button></section>
+<section><label>Base / min<input type="number" id="rate" min="1" max="99999" inputmode="numeric"></label>
+<div>Speed<section style="margin:6px 0 0"><button id="minus">−</button><button id="speed"></button><button id="plus">+</button></section></div></section>
+<section id="summary"><strong id="total"></strong><button id="edit">Edit total</button><button id="reset">Reset display</button></section>
+<footer><label>BG <input type="color" id="bg"></label><label>Digits <input type="color" id="ink"></label><button id="focus">Only count</button></footer>
+<small>Double-tap to leave the counter-only view.</small>
+<details><summary>Sound, vibration &amp; wallpaper</summary>
+<section><label><input type="checkbox" id="sound"> Tick sound</label><label><input type="checkbox" id="vibe"> Vibration</label></section>
+<label id="pulse">Pulse length <output id="length"></output><input type="range" id="ms" min="10" max="200" step="10"></label>
+<small id="support"></small>
+<section><button id="photo">Choose wallpaper</button><button id="clear">Remove</button></section>
+<input hidden type="file" id="image" accept="image/*"></details>
+<details><summary>Import &amp; export</summary><small>Move profiles, sessions, adjustments and speed between devices. Import replaces the current data.</small>
+<section><button id="export">Export JSON</button><button id="import">Import JSON</button></section><input hidden type="file" id="file" accept=".json,application/json"></details>
+<div id="error"></div>
+<details id="history"><summary>Session history</summary><small id="correction"></small><div id="list"></div></details>
+<small id="offline"></small></main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), key='floating-counter-v1';
+const state=JSON.parse(localStorage.getItem(key)||'null')||{profiles:[{name:'Profile 1',rows:[]}],index:0,rate:60,speed:100,bg:'#161b24',ink:'#ffffff'};
+let start=Date.now(),current=new Map(),playing=false,holding=false,last=performance.now();
+const active=()=>state.profiles[state.index];
+function session(){
+ const a=active();
+ if(!current.has(a)){
+  const row={start,end:start,count:0};
+  const prior=a.rows.reduce((n,r)=>n+r.count,0);
+  a.rows.unshift(row);current.set(a,{row,prior,offset:0,part:0});
+ }
+ return current.get(a);
+}
+function save(){
+ for(const s of current.values())s.row.end=Date.now();
+ try{localStorage.setItem(key,JSON.stringify(state))}catch(e){el('error').textContent='Unable to save. Check device storage.'}
+}
+function tick(){
+ const now=performance.now(),s=session();
+ if(playing||holding){
+  s.part+=(now-last)*state.rate*state.speed/6000000;
+  const whole=Math.floor(s.part);s.part-=whole;s.row.count+=whole;
+  if(whole){feedback();render()}
+ }
+ last=now;
+}
+function historyView(){
+ const box=el('list');box.replaceChildren();
+ for(const r of active().rows){
+  const item=document.createElement('article'),dates=document.createElement('small');
+  item.textContent=r.count.toLocaleString()+' counts';
+  dates.textContent=stamp(r.start)+' – '+(r===session().row?'Now':stamp(r.end));
+  item.append(dates);box.append(item);
+ }
+}
+function render(){
+ const s=session();
+ el('num').textContent=(s.row.count-s.offset).toLocaleString();
+ el('total').textContent='Total '+total().toLocaleString();
+ el('speed').textContent=(state.speed/100).toFixed(2)+'×';
+ el('status').textContent=(playing||holding?'Counting':'Paused')+' · '+state.rate*state.speed/100+' / min';
+ el('play').textContent=playing?'Pause':'Play';
+ el('hold').classList.toggle('on',holding);
+ el("correction").textContent="Manual adjustment   "+(active().adjustment||0);if(el("history").open)historyView();
+}
+function setup(){
+ el('profile').replaceChildren(...state.profiles.map((a,i)=>new Option(a.name,i)));
+ el('profile').value=state.index;
+ for(const id of ['rate','ink','bg'])el(id).value=state[id];
+ document.body.style.backgroundColor=state.bg;el('num').style.color=state.ink;
+ const [r,g,b]=state.bg.slice(1).match(/../g).map(x=>parseInt(x,16));
+ document.body.style.color=r*299+g*587+b*114>145000?'#121821':'white';
+ render();save();
+}
+function pause(){tick();playing=holding=false;render();save()}
+el('profile').onchange=e=>{pause();state.index=Number(e.target.value);setup()};
+for(const id of ['add','rename'])el(id).onclick=()=>{
+ pause();const create=id==='add',name=prompt('Profile name',create?'Profile '+(state.profiles.length+1):active().name)?.trim();
+ if(!name)return;if(name.length>128)return alert("Use at most 128 characters");
+ if(state.profiles.some(a=>(create||a!==active())&&a.name.toLowerCase()===name.toLowerCase()))return alert('Choose a unique name');
+ if(create)state.index=state.profiles.push({name,rows:[]})-1;else active().name=name;
+ setup();
+};
+el('play').onclick=()=>{unlock();tick();playing=!playing;holding=false;render()};
+el('hold').onpointerdown=e=>{unlock();tick();e.target.setPointerCapture(e.pointerId);playing=false;holding=true;render()};
+el('hold').onlostpointercapture=()=>{if(holding)pause()};
+for(const id of ['minus','plus','speed'])el(id).onclick=()=>{tick();state.speed=id==='speed'?100:Math.max(0,Math.min(200,state.speed+(id==='plus'?1:-1)));render();save()};
+el('rate').onchange=e=>{tick();state.rate=Math.min(99999,Math.max(1,Math.round(+e.target.value)));setup()};
+for(const id of ['bg','ink'])el(id).onchange=e=>{state[id]=e.target.value;setup()};
+el('reset').onclick=()=>{tick();session().offset=session().row.count;render();save()};
+
+const stamp=t=>new Date(t).toLocaleString('en-US',{hour12:true});
+function total(){const s=session();return s.prior+s.row.count+(active().adjustment||0)}
+function adjust(value){
+ if(!/^[+-]?\d+$/.test(value))return false;
+ const before=total(),next=/^[+-]/.test(value)?before+Number(value):Number(value);
+ if(!Number.isSafeInteger(next)||next<0||next>9e15)return false;
+ active().adjustment=(active().adjustment||0)+next-before;render();save();return true;
+}
+el('edit').onclick=()=>{
+ pause();const v=prompt('Enter a new total, +10 to add, or -10 to subtract',String(total()));
+ if(v!==null&&!adjust(v.trim()))alert('Enter a whole number. Total cannot go below zero.');
+};
+let audio;
+function unlock(){
+ if(!state.sound)return;
+ try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume()}catch{el('error').textContent='Sound unavailable'}
+}
+function feedback(){
+ if(state.vibe&&navigator.vibrate)navigator.vibrate(state.ms||40);
+ if(!state.sound||!audio)return;
+ const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
+ o.frequency.value=950;g.gain.setValueAtTime(.07,t);g.gain.exponentialRampToValueAtTime(.0001,t+.04);
+ o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+.045);
+}
+for(const id of ['sound','vibe']){
+ el(id).checked=!!state[id];
+ el(id).onchange=e=>{state[id]=e.target.checked;unlock();if(state[id])feedback();save()};
+}
+el('ms').value=state.ms||40;
+el('length').textContent=el('ms').value+' ms';
+el('ms').oninput=e=>{state.ms=Number(e.target.value);el('length').textContent=state.ms+' ms';save()};
+el('ms').onchange=()=>{if(state.vibe)navigator.vibrate?.(state.ms)};
+if(!navigator.vibrate){
+ el('vibe').disabled=true;el('vibe').checked=false;el('pulse').hidden=true;
+ el('support').textContent='This browser does not support vibration.';
+}
+el('mode').value=state.mode||'auto';
+el('mode').onchange=e=>{pause();state.mode=e.target.value;save()};
+function touch(){
+ if(state.mode!=='tap'){el('play').onclick();return}
+ pause();session().row.count++;feedback();render();save();
+}
+let pending=null;
+el('focus').onclick=()=>{document.body.classList.add('focus');window.scrollTo(0,0)};
+el('num').onclick=()=>{
+ unlock();
+ if(!document.body.classList.contains('focus'))return touch();
+ if(pending!==null){clearTimeout(pending);pending=null;document.body.classList.remove('focus');return}
+ pending=setTimeout(()=>{pending=null;touch()},300);
+};
+el('num').onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();touch()}};
+const wallKey=key+'-photo';
+function wallpaper(data){
+ document.body.style.setProperty('--photo',data?'url("'+data+'")':'none');
+}
+wallpaper(localStorage.getItem(wallKey));
+el('photo').onclick=()=>el('image').click();
+el('clear').onclick=()=>{localStorage.removeItem(wallKey);wallpaper(null)};
+el('image').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;e.target.value='';
+ const url=URL.createObjectURL(f);
+ try{
+  const img=new Image();img.src=url;await img.decode();
+  const c=document.createElement('canvas'),scale=Math.min(1,1500/Math.max(img.width,img.height));
+  c.width=img.width*scale;c.height=img.height*scale;
+  c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  const data=c.toDataURL('image/jpeg',.78);localStorage.setItem(wallKey,data);wallpaper(data);
+ }catch{alert('Unable to store this photo. Try a smaller JPEG.')}finally{URL.revokeObjectURL(url)}
+};
+function backup(){
+ const {profiles,index,rate,speed}=state;
+ return {version:1,index,rate,speed,profiles:profiles.map(a=>({name:a.name,adjustment:a.adjustment||0,rows:a.rows}))};
+}
+function validate(b){
+ const check=v=>{if(!v)throw Error('Invalid counter backup')},num=Number.isSafeInteger;
+ check(b.version===1&&Array.isArray(b.profiles)&&num(b.index)&&b.index>=0&&b.index<b.profiles.length&&num(b.rate)&&b.rate>=1&&b.rate<=99999&&num(b.speed)&&b.speed>=0&&b.speed<=200);
+ const seen=new Set();
+ const profiles=b.profiles.map(({name,adjustment,rows})=>{
+  check(typeof name==='string'&&name.trim()&&name.length<=128&&!seen.has(name.toLowerCase())&&num(adjustment)&&Array.isArray(rows));
+  seen.add(name.toLowerCase());let sum=0;
+  const clean=rows.map(({start,end,count})=>{
+   check(num(start)&&start>=0&&num(end)&&end>=start&&end<253402300800000&&num(count)&&count>=0);
+   sum+=count;return {start,end,count};
+  });
+  check(sum<=9e15&&sum+adjustment>=0&&sum+adjustment<=9e15);
+  return {name,adjustment,rows:clean};
+ });
+ return {profiles,index:b.index,rate:b.rate,speed:b.speed};
+}
+function restore(data){
+ const next=validate(data);
+ if(!confirm('Replace all local profiles with '+next.profiles.length+' imported profiles? Export first to keep your current data.'))return;
+ localStorage.setItem(key,JSON.stringify({...state,...next}));
+ Object.assign(state,next);start=Date.now();current.clear();setup();
+}
+el('export').onclick=()=>{
+ pause();const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([JSON.stringify(backup())],{type:'application/json'}));
+ link.download='Counter-'+Date.now()+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+};
+el('import').onclick=()=>{pause();el('file').click()};
+el('file').onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;e.target.value='';
+ try{if(f.size>1e7)throw Error('File too large');restore(JSON.parse(await f.text()))}catch(err){alert('Import failed. '+err.message)}
+};
+el('history').ontoggle=historyView;
+function leave(){clearTimeout(pending);pending=null;pause()}
+document.onvisibilitychange=()=>{if(document.hidden)leave()};
+window.onpagehide=leave;
+setup();setInterval(tick,40);setInterval(()=>{if(!document.hidden)save()},5000);
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+ navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>el('offline').textContent='Ready offline · Data stays on this device').catch(()=>el('offline').textContent='Offline cache unavailable');
+}
+</script>
+</html>
+
