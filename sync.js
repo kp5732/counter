@@ -29,6 +29,7 @@ function mergeEvents(events){
  state.profiles.forEach(identify);
  const byId=new Map(state.profiles.map(a=>[a.pid,a]));
  for(const [id,e] of Object.entries(events)){
+  if(['look','daily','visibility'].includes(e.kind))continue;
   if(e.kind==='settings'||e.kind==='selection')continue;
   if(e.kind==='removed'){state.removed ||= {};state.removed[id]=e.pid;continue}
   let a=byId.get(e.pid);
@@ -38,24 +39,28 @@ function mergeEvents(events){
   }
   if(e.kind==='profile'&&!a.renamed)a.name=e.name;
   if(e.kind==='edit'&&!a.edits.some(x=>x.id===id)){
-   a.edits.push({id,count:e.count,start:e.start,device:e.device});a.adjustment=(a.adjustment||0)+e.count;
+   a.edits.push({id,day:e.day,today:e.today,count:e.count,start:e.start,device:e.device});a.adjustment=(a.adjustment||0)+e.count;
   }
   if(e.kind==='session'){
    const r=a.rows.find(x=>x.id===id);
-   if(!r)a.rows.push({id,start:e.start,end:e.end,count:e.count,device:e.device});
-   else {r.count=Math.max(r.count,e.count);r.end=Math.max(r.end,e.end)}
+   if(!r)a.rows.push({id,day:e.day,today:e.today,start:e.start,end:e.end,count:e.count,device:e.device});
+   else {if(e.count>=r.count&&e.day){r.day=e.day;r.today=e.today}r.count=Math.max(r.count,e.count);r.end=Math.max(r.end,e.end)}
   }
+ }
+ for(const a of state.profiles)for(const kind of ['daily','visibility']){
+  const e=events[kind+'_'+a.pid];if(e&&e.start>(a[kind]?.start||0))a[kind]=e;
  }
  applyRemovals();
  const pick=events.selected;
  if(pick&&pick.kind==='selection'&&(!state.selection||pick.start>=state.selection.start)){
-  const index=state.profiles.findIndex(a=>a.pid===pick.pid);
+  const index=state.profiles.findIndex(a=>a.pid===pick.pid&&!a.visibility?.count);
   if(index>=0){
    delete state.selection;
-   if(index!==state.index){tick();state.index=index;session();refreshProfiles();render()}
+   if(index!==state.index){switchProfile(index)}
   }
  }
  for(const a of state.profiles){
+  if(a.visibility?.count&&a===active()){const i=state.profiles.findIndex(p=>!p.visibility?.count);if(i>=0)switchProfile(i)}
   a.rows.sort((x,y)=>y.start-x.start);
   const s=current.get(a);if(s)s.prior=a.rows.reduce((v,r)=>v+(r===s.row?0:r.count),0);
  }
@@ -67,10 +72,14 @@ function changes(remote){
  for(const [id,pid] of Object.entries(state.removed||{}))if(remote[id]?.kind!=='removed')out[id]=special('removed',pid);
  for(const a of state.profiles){
   identify(a);
+  for(const kind of ['daily','visibility']){
+   const v=a[kind],key=kind+'_'+a.pid;
+   if(v&&v.start>(remote[key]?.start||0))out[key]={...special(kind,a.pid,v.start),count:v.count,name:v.name||''};
+  }
   function put(id,kind,r){
    const e=remote[id];if(e?.kind==="removed"||state.removed?.[id])return;
    if(e&&(kind==='profile'?e.name===a.name:kind==='edit'||(e.count>=r.count&&e.end>=r.end)))return;
-   out[id]={kind,pid:a.pid,name:a.name,device:r.device||deviceName(),start:r.start||0,end:r.end||r.start||0,count:r.count||0,updated:{'.sv':'timestamp'}};
+   out[id]={day:r.day,today:r.today,kind,pid:a.pid,name:a.name,device:r.device||deviceName(),start:r.start||0,end:r.end||r.start||0,count:r.count||0,updated:{'.sv':'timestamp'}};
   }
   put(a.pid,'profile',{});
   for(const r of a.rows)put(r.id,'session',r);
@@ -80,23 +89,64 @@ function changes(remote){
 }
 let auth,provider,config,busy=false,cursor=0,remote={},signed=null;
 function cloudStatus(label,msg){el('badge').textContent=label;el('badge').setAttribute('data-state',label);el('cloudState').textContent=msg}
-function snapshot(){
- const {rate,speed,bg,ink,volume=65,sound=false,vibe=false,ms=40,mode='auto',hover=true}=state;
- return {rate,speed,bg,ink,volume,sound,vibe,ms,mode,hover,photo:scene().id,gallery,revision:crypto.randomUUID()};
+let loaded,signature='',lastUse=Date.now(),noticeTimer,firstSync=true;
+function notifyUser(msg){
+ el('notice').textContent=msg;
+ if(typeof setTimeout==='function'){clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>el('notice').textContent='',3200)}
 }
-async function applySettings(v){
+function snapshot(){
+ const {rate,speed,bg,ink,volume=65,sound=false,vibe=false,ms=40,mode='auto',hover=false,toneId=0,palettes=[]}=state;
+ return {toneId,palettes,rate,speed,bg,ink,volume,sound,vibe,ms,mode,hover,photo:scene().id,gallery,revision:crypto.randomUUID()};
+}
+function captureLook(force=false){
+ if(loaded!==active()||typeof gallery==='undefined')return;
+ const a=active(),v=snapshot(),{gallery:photos,revision,...prefs}=v;
+ const sig=JSON.stringify([prefs,photos.map(({image,...s})=>s)]);
+ if(!force&&sig===signature)return;
+ if(signature||force){a.lookTime=Date.now();a.dirty=true}
+ signature=sig;a.prefs={...prefs,revision};
+ galleryDB(photos,a.pid).catch(()=>notifyUser('Wallpaper save failed'));
+}
+function colors(){
+ const pairs=state.palettes||[];
+ el('pal').replaceChildren(new Option('Colors · '+pairs.length+'/10',''),...pairs.map((v,i)=>new Option((i+1)+' · '+v.bg+' / '+v.ink,i)));
+ el('pal').value='';
+}
+el('keepColors').onclick=()=>{
+ const pairs=state.palettes ||= [];
+ if(pairs.length>=10)return alert('Remove a pair before saving another.');
+ pairs.push({bg:state.bg,ink:state.ink});colors();save()
+};
+el('pal').onchange=e=>{const v=state.palettes?.[e.target.value];if(v){state.bg=v.bg;state.ink=v.ink;setup()}};
+el('dropColors').onclick=()=>{if(el('pal').value!==''){state.palettes.splice(+el('pal').value,1);colors();save()}};
+async function loadProfile(initial=false){
+ if(typeof galleryDB!=='function')return;
+ const a=active();identify(a);loaded=null;
+ const v=a.prefs;
+ if(initial&&!v){loaded=a;captureLook();colors();save();return}
+ const defaults={bg:'#161b24',ink:'#ffffff',rate:60,speed:100,mode:'auto',ms:40,volume:65,photo:'plain',hover:false,sound:false,vibe:false,toneId:0,palettes:[]};
+ const items=v?await galleryDB(null,a.pid).catch(()=>{notifyUser('Wallpaper unavailable');return null}):null;
+ if(a!==active())return;
+ await applySettings({...defaults,...v,gallery:items||[freshScene()]},true);
+}
+async function applySettings(v,local=false){
  if(!v||!v.gallery?.length||v.gallery.length>13||v.gallery.some(s=>s.image&&!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(s.image)))throw Error('Invalid wallpaper collection');
- await galleryDB(v.gallery);gallery=v.gallery;
+ const a=active();identify(a);loaded=null;
+ gallery=v.gallery;
+ state.palettes=v.palettes||[];state.toneId=v.toneId||0;
  for(const k of ['rate','speed','bg','ink','sound','vibe','ms','mode','hover','photo','revision'])state[k]=v[k];
  state.volume=v.volume||65;el('volume').value=state.volume;state.speed=Math.round(state.speed/10)*10;
- if(playing||holding)state.mode='auto';
+ if(state.mode!=='auto')playing=false;
+ if(state.mode!=='hold')holding=false;
  el('sound').checked=state.sound;el('vibe').checked=!!navigator.vibrate&&state.vibe;
  el('ms').value=state.ms;el('length').textContent=state.ms+' ms';el('mode').value=state.mode;
- showGallery();setup();
+ checkFeedback();colors();showGallery();loaded=a;signature='';captureLook();a.prefs.revision=v.revision||a.prefs.revision;setup();
+ if(!local)await galleryDB(gallery,a.pid);
 }
 async function sync(){
  if(!signed||busy)return;
  busy=true;
+ if(firstSync)notifyUser('Syncing…');
  const user=signed;
  try{
   await galleryReady;
@@ -115,22 +165,36 @@ async function sync(){
   mergeEvents(remote);save();
   const delta=changes(remote),patch={};
   for(const [id,e] of Object.entries(delta))patch['events/'+id]=e;
-  const push=state.sendSettings;
-  if(push){
-   const v=snapshot();patch.settings=v;
-   patch['events/settings']={kind:'settings',pid:v.revision,name:'',device:deviceName(),start:0,end:0,count:0,updated:{'.sv':'timestamp'}};
-  }
   if(Object.keys(patch).length){
    await db('.json?print=silent',patch);
    Object.assign(remote,delta);
    if(delta.selected&&state.selection?.start===delta.selected.start)delete state.selection;
-   if(push){state.revision=patch.settings.revision;if(state.sendSettings===push)delete state.sendSettings}
   }
+  if(state.sendSettings){captureLook(true);delete state.sendSettings}
+  for(const a of state.profiles){
+   const key='look_'+a.pid,meta=remote[key];
+   if(!meta&&a.prefs&&!a.dirty){a.lookTime=1;a.dirty=true}
+   if(a.dirty&&(!meta||meta.start<a.lookTime)){
+    const prefs=a.prefs,photos=a===loaded?gallery:await galleryDB(null,a.pid);
+    if(!photos)throw Error('Missing local wallpaper');
+    const marker={kind:'look',pid:a.pid,name:prefs.revision,device:deviceName(),start:a.lookTime,end:0,count:0,updated:{'.sv':'timestamp'}};
+    await db('.json?print=silent',{['looks/'+a.pid]:{...prefs,gallery:photos},['events/'+key]:marker});
+    remote[key]=marker;if(a.prefs===prefs)a.dirty=false;
+   }else if(meta&&meta.name!==a.prefs?.revision&&meta.start>=(a.lookTime||0)){
+    const v=await db('looks/'+a.pid+'.json');
+    if(!v||!v.gallery?.length||v.revision!==meta.name||meta.start<(a.lookTime||0)||user!==signed)continue;
+    const {gallery:photos,...prefs}=v;
+    if(a===active())await applySettings(v);
+    else {await galleryDB(photos,a.pid);a.prefs=prefs}
+    if(a.prefs?.revision===v.revision){a.lookTime=meta.start;a.dirty=false}
+   }else if(meta?.name===a.prefs?.revision)a.dirty=false;
+  }
+
   for(const a of state.profiles)if(remote[a.pid]?.name===a.name)a.renamed=false;
-  if(!push&&!state.sendSettings&&remote.settings&&remote.settings.pid!==state.revision)await applySettings(await db('settings.json'));
+
   if(typeof refreshProfiles==="function")refreshProfiles();else {el("profile").replaceChildren(...state.profiles.map((a,i)=>new Option(a.name,i)));el("profile").value=state.index;}
-  save();render();cloudStatus('Synced',user.email+' · '+deviceName()+' · '+new Date().toLocaleTimeString('en-US'));
- }catch(e){cloudStatus('Pending',e.message+' · Saved locally. Retrying automatically.')}
+  save();render();if(firstSync)notifyUser('Sync complete');firstSync=false;cloudStatus('Synced',user.email+' · '+deviceName()+' · '+new Date().toLocaleTimeString('en-US'));
+  }catch(e){notifyUser('Sync failed · saved locally');cloudStatus('Pending',e.message+' · Saved locally. Retrying automatically.')}
  finally{busy=false}
 }
 async function connect(){
@@ -143,21 +207,23 @@ async function connect(){
    signed=u;remote={};cursor=0;
    el('syncNow').hidden=el('sendSettings').hidden=!u;
    el('signin').textContent=u?'Sign out':'Sign in with Google';
-   if(u)sync();else cloudStatus('Local','Sign in to merge local history with this Google account. Sign out leaves a local copy.');
+   if(u){firstSync=true;sync()}else cloudStatus('Local','Sign in to merge local history with this Google account. Sign out leaves a local copy.');
   });
   el('signin').onclick=async()=>{
    try{if(signed){delete state.sendSettings;save();await sdk.signOut(auth);}else await sdk.signInWithPopup(auth,provider)}
    catch(e){cloudStatus('Sign-in failed',e.code+' · Allow pop-ups and try again.')}
   };
- }catch{cloudStatus('Offline','Connect to the internet and retry Google sign-in.')}
+ }catch{if(state.owner)notifyUser('Sync unavailable · saved locally');cloudStatus('Offline','Connect to the internet and retry Google sign-in.')}
 }
 function startCloud(){
  state.profiles.forEach(identify);
+ galleryReady.then(()=>{if(!loaded)return loadProfile(true)}).catch(()=>notifyUser('Profile storage unavailable'));
  el('syncNow').onclick=()=>{if(!busy){cursor=0;sync()}};
- el('sendSettings').onclick=()=>{if(confirm('Replace settings and saved wallpapers on your other devices?')){state.sendSettings=Date.now();save();cloudStatus('Queued','Settings will upload when connected.');sync()}};
+ el('sendSettings').onclick=()=>{if(confirm('Replace this profile’s settings and saved wallpapers on your other devices?')){captureLook(true);save();cloudStatus('Queued','Settings will upload when connected.');sync()}};
  el('signin').onclick=connect;connect();
- setInterval(()=>{if(!document.hidden)sync()},15000);
+ for(const event of ['pointerdown','keydown','change','scroll'])document.addEventListener(event,()=>{lastUse=Date.now();if(event==='pointerdown')unlock()},{passive:true});
+ setInterval(()=>{if(!document.hidden&&(playing||holding||Date.now()-lastUse<60000))sync()},15000);
  window.addEventListener('online',()=>auth?sync():connect());
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync();else if(signed)sync()});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastUse=Date.now();firstSync=true;sync()}else if(signed)sync()});
 }
 if(typeof window.addEventListener==='function')startCloud();

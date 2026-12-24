@@ -2,14 +2,14 @@
 const freshScene=(id='plain',image='')=>({id,image,zoom:100,x:50,y:50,nx:50,ny:50});
 let gallery=[freshScene()];
 function scene(){return gallery.find(s=>s.id===state.photo)||gallery[0]}
-function galleryDB(value){
+function galleryDB(value,id="items"){
  return new Promise((resolve,reject)=>{
   const req=indexedDB.open('kp-counter-gallery',1);
   req.onupgradeneeded=()=>req.result.createObjectStore('pictures');
   req.onerror=()=>reject(req.error);
   req.onsuccess=()=>{
    const db=req.result,tx=db.transaction('pictures',value?'readwrite':'readonly'),store=tx.objectStore('pictures');
-   const q=value?store.put(value,'items'):store.get('items');
+   const q=value?store.put(value,id):store.get(id);
    tx.oncomplete=()=>{resolve(q.result);db.close()};tx.onabort=()=>reject(tx.error);
   };
  });
@@ -37,7 +37,7 @@ function layout(){
  el('preview').style.backgroundColor=state.bg;el('preview').style.color=state.ink;
 }
 async function storeGallery(){
- try{await galleryDB(gallery);save()}catch{el('error').textContent='Wallpaper storage unavailable. Free space and try again.';throw Error('Wallpaper storage unavailable')}
+ try{save();await galleryDB(gallery,active().pid||"items")}catch{el('error').textContent='Wallpaper storage unavailable. Free space and try again.';throw Error('Wallpaper storage unavailable')}
 }
 const galleryReady=(async()=>{
  const previous=localStorage.getItem(key+'-photo');
@@ -47,6 +47,7 @@ const galleryReady=(async()=>{
   else if(previous){state.photo=crypto.randomUUID();gallery.push(freshScene(state.photo,previous));await storeGallery();localStorage.removeItem(key+'-photo')}
  }catch{el('error').textContent='Wallpaper storage unavailable'}
  showGallery();
+ if(typeof loadProfile==='function')await loadProfile(true);
 })();
 for(const k of ['x','y','nx','ny','zoom']){
  el(k).oninput=e=>{scene()[k]=+e.target.value;layout()};
@@ -55,7 +56,7 @@ for(const k of ['x','y','nx','ny','zoom']){
 el('center').onclick=()=>{const s=scene();Object.assign(s,freshScene(s.id,s.image));showGallery();storeGallery()};
 el('photo').onclick=()=>el('image').click();
 el('clear').onclick=()=>{
- const s=scene();if(!s.image||!confirm('Delete this photo from the gallery? Use Sync settings to copy this change to other devices.'))return;
+ const s=scene();if(!s.image||!confirm('Delete this photo from the gallery? This change syncs to your other devices.'))return;
  gallery=gallery.filter(v=>v!==s);state.photo='plain';showGallery();storeGallery();
 };
 el('image').onchange=async e=>{
@@ -69,4 +70,3 @@ el('image').onchange=async e=>{
   state.photo=crypto.randomUUID();gallery.push(freshScene(state.photo,data));showGallery();await storeGallery();
  }catch{alert('Unable to save this wallpaper. Try a smaller JPEG.')}finally{URL.revokeObjectURL(url)}
 };
-
