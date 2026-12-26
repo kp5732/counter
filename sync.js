@@ -29,7 +29,7 @@ function mergeEvents(events){
  state.profiles.forEach(identify);
  const byId=new Map(state.profiles.map(a=>[a.pid,a]));
  for(const [id,e] of Object.entries(events)){
-  if(['look','daily','visibility'].includes(e.kind))continue;
+  if(['run','look','daily','visibility'].includes(e.kind))continue;
   if(e.kind==='settings'||e.kind==='selection')continue;
   if(e.kind==='removed'){state.removed ||= {};state.removed[id]=e.pid;continue}
   let a=byId.get(e.pid);
@@ -138,10 +138,51 @@ async function applySettings(v,local=false){
  state.volume=v.volume||65;el('volume').value=state.volume;state.speed=Math.round(state.speed/10)*10;
  if(state.mode!=='auto')playing=false;
  if(state.mode!=='hold')holding=false;
+ if(!playing&&!holding&&state.mode!=='tap')stopWatching();
  el('sound').checked=state.sound;el('vibe').checked=!!navigator.vibrate&&state.vibe;
  el('ms').value=state.ms;el('length').textContent=state.ms+' ms';el('mode').value=state.mode;
  checkFeedback();colors();showGallery();loaded=a;signature='';captureLook();a.prefs.revision=v.revision||a.prefs.revision;setup();
  if(!local)await galleryDB(gallery,a.pid);
+}
+// A single running profile watches its owner. Idle clients have no open stream.
+let run=null;
+function stopWatching(){
+ const old=run;run=null;
+ if(old){old.stream?.close();old.cancel?.abort();if(old.timer)clearTimeout(old.timer)}
+}
+function checkOwner(e){
+ if(!run||!run.stamp||e?.kind!=='run'||e.pid!==run.pid||e.device===run.id||e.start<run.stamp)return;
+ stopWatching();playing=holding=false;holds.clear();save();render();notifyUser('Paused · another device started');
+}
+function takeRun(tap=false){
+ if(!signed||state.owner&&state.owner!==signed.uid)return;
+ identify(active());
+ if(run&&run.pid!==active().pid)stopWatching();
+ if(!run)run={pid:active().pid,id:crypto.randomUUID(),stamp:0};
+ if(tap){
+  clearTimeout(run.timer);run.timer=setTimeout(stopWatching,15000)
+ }
+ if(!run.stream&&!run.pending)watchRun(run);
+}
+async function watchRun(r){
+ r.pending=true;
+ try{
+  const user=signed,token=await user.getIdToken();
+  if(run!==r||signed!==user)return;
+  const url=config.databaseURL.replace(/\/$/,'')+'/counter/'+user.uid+'/events/run_'+r.pid+'.json?auth='+encodeURIComponent(token);
+  if(!r.stamp){
+   r.cancel=new AbortController();
+   const res=await fetch(url,{method:'PUT',signal:r.cancel.signal,referrerPolicy:'no-referrer',
+    body:JSON.stringify({kind:'run',pid:r.pid,name:deviceName(),device:r.id,start:{'.sv':'timestamp'},end:0,count:0,updated:{'.sv':'timestamp'}})});
+   if(!res.ok)throw Error('Handoff failed');
+   r.stamp=(await res.json()).start;
+  }
+  if(run!==r||signed!==user||typeof EventSource==='undefined')return;
+  const stream=r.stream=new EventSource(url);
+  stream.addEventListener('put',event=>{if(run===r)checkOwner(JSON.parse(event.data).data)});
+  stream.onerror=()=>{stream.close();r.stream=null};
+ }catch{if(run===r)notifyUser('Offline · handoff pending')}
+ finally{r.pending=false}
 }
 async function sync(){
  if(!signed||busy)return;
@@ -162,7 +203,9 @@ async function sync(){
   if(user!==signed)return;
   state.owner=user.uid;
   for(const [id,e] of Object.entries(diff)){remote[id]=e;cursor=Math.max(cursor,e.updated)}
+  if(run)checkOwner(remote['run_'+run.pid]);
   mergeEvents(remote);save();
+  if(playing||holding)takeRun();
   const delta=changes(remote),patch={};
   for(const [id,e] of Object.entries(delta))patch['events/'+id]=e;
   if(Object.keys(patch).length){
@@ -204,7 +247,7 @@ async function connect(){
   const [{initializeApp},sdk]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js')]);
   auth=sdk.getAuth(initializeApp(config));provider=new sdk.GoogleAuthProvider();
   sdk.onAuthStateChanged(auth,u=>{
-   signed=u;remote={};cursor=0;
+   stopWatching();signed=u;remote={};cursor=0;
    el('syncNow').hidden=el('sendSettings').hidden=!u;
    el('signin').textContent=u?'Sign out':'Sign in with Google';
    if(u){firstSync=true;sync()}else cloudStatus('Local','Sign in to merge local history with this Google account. Sign out leaves a local copy.');
@@ -222,7 +265,7 @@ function startCloud(){
  el('sendSettings').onclick=()=>{if(confirm('Replace this profile’s settings and saved wallpapers on your other devices?')){captureLook(true);save();cloudStatus('Queued','Settings will upload when connected.');sync()}};
  el('signin').onclick=connect;connect();
  for(const event of ['pointerdown','keydown','change','scroll'])document.addEventListener(event,()=>{lastUse=Date.now();if(event==='pointerdown')unlock()},{passive:true});
- setInterval(()=>{if(!document.hidden&&(playing||holding||Date.now()-lastUse<60000))sync()},15000);
+ setInterval(()=>{if((!document.hidden||pipActive)&&(playing||holding||Date.now()-lastUse<60000))sync()},15000);
  window.addEventListener('online',()=>auth?sync():connect());
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){lastUse=Date.now();firstSync=true;sync()}else if(signed)sync()});
 }
