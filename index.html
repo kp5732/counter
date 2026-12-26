@@ -73,7 +73,13 @@ footer{justify-content:center}
 }
 #pip{display:none}
 .focus #pip{display:flex;position:fixed;right:66px;top:max(12px,env(safe-area-inset-top));height:46px;z-index:5;font-size:14px;background:#11182777;color:white}
-#pipVideo{position:fixed;left:-8px;top:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+#pipVideo{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+#nativePip{position:fixed;inset:0;z-index:20;background:#080d14dc;display:grid;place-items:center;padding:14px;overflow:auto;touch-action:manipulation}
+#nativePip>div{width:min(100%,390px);border-radius:20px;padding:16px;background:#1a2230;color:white;box-shadow:0 14px 60px #0006}
+#nativePip #pipVideo{position:static;display:block;width:100%;height:auto;max-height:42vh;aspect-ratio:9/5;opacity:1;pointer-events:auto;background:black;border-radius:12px;margin:12px 0}
+#nativePip #pipOpen{width:100%;margin-top:12px;background:#78edc8;color:#102f29}
+#nativePip p{font-size:15px;line-height:1.4;margin:8px 0}
+#nativePip header{justify-content:space-between}
 </style>
 <main>
 <header><select id="profile" aria-label="Profile"></select><button id="focus" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.4 2.1 1.2 2.4-.7 2 3.5-1.8 1.8v3.6l1.8 1.8-2 3.5-2.4-.7-2.1 1.2L14 22h-4l-.6-2.4-2.1-1.2-2.4.7-2-3.5 1.8-1.8v-3.6L2.9 8.4l2-3.5 2.4.7 2.1-1.2z"/></svg></button></header>
@@ -85,6 +91,7 @@ footer{justify-content:center}
 <footer><span id="badge">Local</span></footer><div id="error"></div>
 </main>
 <div id="notice" role="status"></div><button id="arrow" aria-label="Toggle controls">⌄</button><button id="pip" aria-label="Picture in Picture">PiP</button><video id="pipVideo" playsinline muted aria-hidden="true"></video><button id="exit" aria-label="Exit full screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></svg></button>
+<div id="nativePip" hidden><div role="dialog" aria-label="Floating counter"><header><h2>Floating counter</h2><button id="pipBack" aria-label="Back to counter">×</button></header><div id="videoSlot"></div><p id="pipTip" role="status"></p><small>Auto keeps counting at the current speed. Video controls affect the preview only. Return to the counter to change speed or pause.</small><button id="pipOpen">Open PiP</button></div></div>
 <dialog id="settings"><div class="bar"><h2>Settings</h2><button id="closeSettings" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div class="inside">
 <button id="historyOpen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>History</button>
 <details><summary>Counting speed</summary><section><label for="rate">Base count per minute</label><input type="number" id="rate" min="1" max="99999" inputmode="numeric"></section><button id="resetSpeed">Reset speed to 1.00×</button><select id="mode" hidden><option value="auto">Auto</option><option value="tap">Tap</option></select></details>
@@ -110,7 +117,7 @@ footer{justify-content:center}
 <details><summary>Import &amp; export</summary><small>Move profiles, sessions, adjustments and speed between devices. Import replaces the current data.</small>
 <section><button id="export">Export JSON</button><button id="import">Import JSON</button></section><input hidden type="file" id="file" accept=".json,application/json"></details>
 
-<details><summary>About this counter</summary><small>Auto runs until paused. Hold counts while you press the number. Tap counts each touch and shows your average pace. Tap anywhere in the counter area. In full screen, start Auto and press PiP to monitor the number over other apps on supported browsers. The phone may pause background updates. The arrow opens controls for four seconds. Tap averages appear on the dashboard only. Vibration requires browser support and is unavailable on iOS. Double-tap to exit except in Tap mode, where you use the corner icon.<br><br>Set your count per minute and adjust speed in 10% steps. Reset display clears the number and tap average. Daily starts over at local midnight or when tapped. Tap Total to edit it. Clearing history preserves totals.<br><br>Each profile remembers colors, wallpaper placement, speed and feedback. Save up to ten color pairs. Hidden and deleted profiles can be restored. Open History in Settings to group sessions by month and device. Export JSON for a portable copy of counts. Google sync merges sessions and copies the latest profile preferences. Sync settings sends this profile again.</small></details>
+<details><summary>About this counter</summary><small>Auto runs until paused. Hold counts while you press the number. Tap counts each touch and shows your average pace. Tap anywhere in the counter area. In full screen, start Auto and press PiP to monitor the number over other apps on supported browsers. On iPhone, tap Open PiP in the preview. Use Safari’s own video controls if needed. Preview lasts up to one hour or 18,000 frames. Your phone may suspend background updates. The arrow opens controls for four seconds. Tap averages appear on the dashboard only. Vibration requires browser support and is unavailable on iOS. Double-tap to exit except in Tap mode, where you use the corner icon.<br><br>Set your count per minute and adjust speed in 10% steps. Reset display clears the number and tap average. Daily starts over at local midnight or when tapped. Tap Total to edit it. Clearing history preserves totals.<br><br>Each profile remembers colors, wallpaper placement, speed and feedback. Save up to ten color pairs. Hidden and deleted profiles can be restored. Open History in Settings to group sessions by month and device. Export JSON for a portable copy of counts. Google sync merges sessions and copies the latest profile preferences. Sync settings sends this profile again.</small></details>
 <small id="offline"></small></div></dialog>
 <dialog id="editor"><div class="bar"><h2 id="editTitle"></h2><button id="cancelEdit">×</button></div><div class="inside"><input type="number" inputmode="numeric" id="amount" placeholder="Amount" min="0"><section><button id="increase">Add</button><button id="decrease">Subtract</button><button id="setTotal">Set total</button></section></div></dialog>
 <dialog id="history"><div class="bar"><h2 id="historyName">History</h2><button id="closeHistory" aria-label="Close history"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div class="inside"><button id="historyReset">Reset display</button><small id="correction"></small><select id="devices" aria-label="Filter device"></select><div id="list"></div>
@@ -157,12 +164,12 @@ function daily(){const a=active();return Math.max(0,sumToday()-(a.daily?.name===
 el('daily').onclick=()=>{if(confirm("Reset today’s count only? Your total stays the same.")){tick();active().daily={start:Date.now(),name:dayKey(),count:sumToday()};render();save();sync()}};
 function tick(){
  const now=performance.now(),s=session();
+ const elapsed=now-last;last=now;
  if(playing||holding){
-  s.part+=(now-last)*state.rate*state.speed/6000000;
+  s.part+=elapsed*state.rate*state.speed/6000000;
   const whole=Math.floor(s.part);s.part-=whole;if(whole)addCount(whole);
   if(whole){feedback();render()}
  }
- last=now;
 }
 function historyView(){
  const a=active(),box=el('list');box.replaceChildren();
@@ -228,8 +235,91 @@ function switchProfile(next){
  if(typeof loadProfile==='function')loadProfile();
  setup();
 }
+const applePhone=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+let movieJob=null;
+function closeMovie(){
+ const job=movieJob;movieJob=null;
+ if(!job)return;
+ job.worker?.terminate();
+ if(job.url){
+  pipVideo.pause();pipVideo.removeAttribute('src');pipVideo.load();URL.revokeObjectURL(job.url);
+ }
+ pipVideo.controls=false;pipVideo.setAttribute('aria-hidden','true');
+ el('nativePip').hidden=true;
+ document.body.append(pipVideo);
+}
+function matchMovie(){
+ const job=movieJob;
+ if(!job)return;
+ const s=session();
+ if(!playing||job.row!==s.row||job.offset!==s.offset||job.rate!==state.rate*state.speed/100){
+  pipState(false);return;
+ }
+ if(!job.url||!pipVideo.readyState||pipVideo.seeking)return;
+ const elapsed=(s.row.count-s.offset-job.first+s.part)*60/job.rate;
+ if(elapsed>=pipVideo.duration){
+  if(pipActive)pipState(false);else {el('pipOpen').disabled=true;el('pipTip').textContent='Preview finished. Close and reopen PiP for a fresh video.'}
+  return;
+ }
+ if(Math.abs(pipVideo.currentTime-elapsed)>.18)pipVideo.currentTime=Math.max(0,elapsed);
+}
+function nativeMovie(){
+ if(!playing||state.speed===0){alert('Start Auto at a positive speed, then tap PiP.');return}
+ if(movieJob)return;
+ if(pipStream){pipStream.getTracks().forEach(t=>t.stop());pipStream=null;pipVideo.srcObject=null}
+ const s=session(),rate=state.rate*state.speed/100,first=s.row.count-s.offset;
+ const job=movieJob={first,rate,row:s.row,offset:s.offset};
+ const tip=el('pipTip'),open=el('pipOpen');
+ el('nativePip').hidden=false;el('videoSlot').append(pipVideo);
+ pipVideo.removeAttribute('aria-hidden');pipVideo.muted=true;pipVideo.controls=true;pipVideo.playsInline=true;
+ open.disabled=true;tip.textContent='Preparing the counter video on this device…';
+ function failed(){
+  if(movieJob!==job)return;
+  tip.textContent='Safari could not prepare this video. Open the counter directly in Safari and try again.';open.disabled=true;
+ }
+ function ready(movie){
+  if(movieJob!==job)return;
+  if(!movie)return failed();
+  job.url=URL.createObjectURL(movie);pipVideo.src=job.url;pipVideo.load();
+ }
+ try{
+  const tiles=Array.from('0123456789 ',numberTile);
+  const local=()=>setTimeout(()=>{if(movieJob===job)try{ready(counterMovie(first,rate,(_,i)=>tiles[i]))}catch{failed()}},50);
+  try{
+   const worker=job.worker=new Worker('./pip.js?v=8');
+   worker.onmessage=e=>{worker.terminate();ready(e.data.movie)};
+   worker.onerror=()=>{worker.terminate();local()};
+   worker.postMessage({first,rate,tiles});
+  }catch{local()}
+ }catch{failed()}
+}
 let pipActive=false,pipCanvas,pipStream,pipWindow;
 const pipVideo=el('pipVideo');
+pipVideo.onloadedmetadata=()=>{
+ if(!movieJob)return;
+ matchMovie();if(!movieJob)return;el('pipOpen').disabled=false;
+ const mins=Math.max(1,Math.floor(pipVideo.duration/60));
+ el('pipTip').textContent='Tap Open PiP before switching apps. If needed, use the video’s own PiP control. This preview lasts about '+mins+' min.';
+ pipVideo.play().catch(()=>{if(movieJob)el('pipTip').textContent='Tap Play on the video first, then tap Open PiP.'});
+};
+pipVideo.ontimeupdate=()=>{if(movieJob&&!pipVideo.paused){tick();matchMovie()}};
+pipVideo.onended=()=>{if(movieJob){tick();matchMovie()}};
+pipVideo.onerror=()=>{if(movieJob)el('pipTip').textContent='This browser could not play the preview. Try opening the link directly in Safari.'};
+el('pipBack').onclick=()=>pipState(false);
+el('pipOpen').onclick=()=>{
+ if(!movieJob)return;
+ tick();matchMovie();if(!movieJob)return;
+ const hint=()=>{if(movieJob&&!pipActive)el('pipTip').textContent='Tap the video and use the overlapping rectangles. If missing, open the video full screen and try its PiP button. Check Settings → General → Picture in Picture.'};
+ try{
+  pipVideo.play().catch(hint);
+  // Keep presentation in the original tap, without waiting for the play promise.
+  if(pipVideo.webkitSetPresentationMode&&pipVideo.webkitSupportsPresentationMode?.('picture-in-picture')!==false){
+   pipVideo.webkitSetPresentationMode('picture-in-picture');setTimeout(hint,1200);
+  }else if(pipVideo.requestPictureInPicture){
+   pipVideo.requestPictureInPicture().then(()=>pipState(true)).catch(hint);
+  }else hint();
+ }catch{hint()}
+};
 function paintPip(){
  const digits=el('digits').textContent;
  if(pipWindow&&!pipWindow.closed){
@@ -244,7 +334,7 @@ function paintPip(){
  ctx.fillText(digits,320,176,600);
 }
 function preparePip(){
- if(pipStream||window.documentPictureInPicture||(!pipVideo.requestPictureInPicture&&!pipVideo.webkitSetPresentationMode))return;
+ if(applePhone||movieJob||pipStream||window.documentPictureInPicture||(!pipVideo.requestPictureInPicture&&!pipVideo.webkitSetPresentationMode))return;
  try{
   pipCanvas=document.createElement('canvas');pipCanvas.width=640;pipCanvas.height=360;
   pipStream=pipCanvas.captureStream(12);pipVideo.muted=true;pipVideo.srcObject=pipStream;
@@ -255,13 +345,16 @@ function pipState(on){
  pipActive=on;el('pip').textContent=on?'Close PiP':'PiP';
  if(!on){
   if(pipStream){pipStream.getTracks().forEach(t=>t.stop());pipStream=null;pipVideo.srcObject=null}
-  pipWindow=null;
+  closeMovie();pipWindow=null;
   if(document.hidden)leave();
  }else paintPip();
 }
 pipVideo.onenterpictureinpicture=()=>pipState(true);
 pipVideo.onleavepictureinpicture=()=>pipState(false);
-pipVideo.addEventListener?.('webkitpresentationmodechanged',()=>pipState(pipVideo.webkitPresentationMode==='picture-in-picture'));
+pipVideo.addEventListener?.('webkitpresentationmodechanged',()=>{
+ if(pipVideo.webkitPresentationMode==='picture-in-picture')pipState(true);
+ else if(pipActive)pipState(false);
+});
 el('pip').onclick=async()=>{
  try{
   if(pipActive){
@@ -274,8 +367,9 @@ el('pip').onclick=async()=>{
    pipWindow=await window.documentPictureInPicture.requestWindow({width:320,height:180});
    pipWindow.addEventListener('pagehide',()=>pipState(false),{once:true});pipState(true);return;
   }
+  if(applePhone||pipVideo.webkitSetPresentationMode&&!pipVideo.requestPictureInPicture)return nativeMovie();
   preparePip();
-  if(!pipStream)throw Error();
+  if(!pipStream)return nativeMovie();
   await pipVideo.play();
   if(pipVideo.requestPictureInPicture&&document.pictureInPictureEnabled!==false){
    await pipVideo.requestPictureInPicture();pipState(true);
@@ -284,14 +378,14 @@ el('pip').onclick=async()=>{
   }else throw Error();
  }catch{
   pipState(false);
-  alert('This browser could not open a floating counter. Try opening the link directly in Safari or Chrome with Picture in Picture enabled. Some phones block live web counters.');
+  nativeMovie();
  }
 };
 function fitDigits(){
  const space=el('digitSpace'),digits=el('digits');
  if(!space.clientWidth||!space.clientHeight)return;
  const length=digits.textContent.length;
- const limit=document.body.classList.contains('focus')?Infinity:136;
+ const limit=document.body.classList.contains('focus')?152:136;
  const px=Math.min(limit,space.clientHeight*.88,(space.clientWidth-6)/(.67*Math.max(1,length)));
  digits.style.fontSize=Math.max(1,Math.floor(px))+'px';
  if(digits.scrollWidth>space.clientWidth)digits.style.fontSize=Math.floor(px*(space.clientWidth-6)/digits.scrollWidth)+'px';
@@ -300,7 +394,7 @@ if(typeof ResizeObserver==='function')new ResizeObserver(fitDigits).observe(el('
 window.onresize=fitDigits;
 function render(){
  const s=session();
- const shown=(s.row.count-s.offset).toLocaleString();el('digits').textContent=shown;fitDigits();if(pipStream||pipActive)paintPip();
+ const shown=(s.row.count-s.offset).toLocaleString();el('digits').textContent=shown;fitDigits();if(movieJob)matchMovie();if(pipStream||pipActive)paintPip();
  const selected=Array.from(el("profile").options).find(o=>Number(o.value)===state.index);
  if(selected&&selected.text!==profileCaption(active()))selected.text=profileCaption(active());
  el('daily').textContent='Daily '+daily().toLocaleString();el('total').textContent='Total '+total().toLocaleString();
@@ -550,4 +644,4 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
  navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>el('offline').textContent='Ready offline · Data stays on this device').catch(()=>el('offline').textContent='Offline cache unavailable');
 }
 </script>
-<script src="./gallery.js?v=7"></script><script src="./sync.js?v=7"></script></html>
+<script src="./pip.js?v=8"></script><script src="./gallery.js?v=8"></script><script src="./sync.js?v=8"></script></html>
