@@ -9,10 +9,10 @@
 button,select,input{border:0;background:var(--panel);color:inherit;font-family:inherit;font-size:16px;font-weight:600;min-width:0;min-height:46px;padding:0 14px;border-radius:14px;touch-action:manipulation;cursor:pointer}
 button{display:inline-flex;align-items:center;justify-content:center;gap:7px}button:active{transform:scale(.97)}button:disabled{opacity:.46}svg{width:21px;height:21px;flex-shrink:0}
 [hidden]{display:none!important}button,select,#num{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}select{max-width:100%;flex:1}option{color:#131e26}
-main{width:min(100%,480px);min-height:100svh;margin:auto;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));gap:16px}
+main{width:min(100%,480px);height:100vh;height:100svh;margin:auto;display:flex;flex-direction:column;padding:max(20px,env(safe-area-inset-top)) 22px max(24px,env(safe-area-inset-bottom));gap:16px}
 header,section,footer,.bar{display:flex;align-items:center;gap:10px}header button,#exit,.bar button{width:46px;padding:0}
 #profile{font-weight:650;text-align:left;padding-left:12px}#badge{font-size:12px;letter-spacing:.03em;opacity:.78}#badge:before{content:"";display:inline-block;width:7px;height:7px;background:currentColor;border-radius:50%;margin-right:7px}#badge[data-state="Synced"]:before{background:#48c59d}
-#face{flex:1;display:grid;align-content:center;text-align:center;padding:18px 0;gap:2px}#sessionLabel{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:650;opacity:.68}
+#face{flex:1;display:grid;align-content:center;text-align:center;padding:18px 0;gap:2px}
 #num{font-size:min(27vw,122px);line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.055em;touch-action:none;cursor:pointer;display:flex;align-items:center;justify-content:center;min-height:124px}
 #num:active{opacity:.84}#status{font-size:15px;margin:2px 0 0;opacity:.8}
 #modes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}#modes button{padding:0;min-height:62px;font-size:15px;border-radius:19px}#hold{touch-action:none}button.on{background:var(--mint);color:#0b342c}
@@ -41,20 +41,49 @@ label{font-size:14px}input[type=number]{width:100px;text-align:center}input[type
 .focus.expanded #modes{top:calc(max(12px,env(safe-area-inset-top)) + 50px);left:10px}
 .focus.expanded #pace{right:10px;top:54%;transform:translateY(-50%);flex-direction:column-reverse}
 .focus.expanded #pace label,.focus #modes svg{display:none}.focus #modes button{width:clamp(48px,20vw,90px);min-height:clamp(34px,9vh,52px)}.focus #pace button{min-height:clamp(32px,8vh,48px)}
-.focus #face #status.avg{display:block;position:absolute;bottom:6%;width:100%;pointer-events:none}
+
 @media(max-height:740px){main{gap:9px;padding-block:10px}#face{padding:5px 0}#modes button{min-height:48px}}
+/* Reserve a separate counter area even when browser chrome reduces the viewport. */
+@supports not (color:color-mix(in srgb,white,black)){body{--panel:rgba(128,140,154,.22);--line:rgba(128,140,154,.38)}}
+main>*{flex-shrink:0}
+#face{min-height:94px;display:block;padding:0;touch-action:none}
+#face,#face *,body.focus,body.focus *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#num{position:absolute;inset:0;min-height:0;overflow:hidden;font-size:min(27vw,122px);line-height:1.08}
+#digits{pointer-events:none;font-variant-numeric:tabular-nums;white-space:nowrap}
+body:not(.focus) #num{padding:0}
+#digitSpace{position:absolute;inset:0 0 26px;pointer-events:none}
+.focus #digitSpace{bottom:0}
+#status{position:absolute;bottom:3%;width:100%;pointer-events:none;line-height:18px;font-size:14px}
+#historyOpen{width:100%;margin-top:10px}#historyReset{float:right;margin-bottom:8px}#devices{clear:both}
+#summary #reset{background:var(--panel);padding:0 10px;opacity:1;font-size:13px}
+footer{justify-content:center}
+@media(max-width:400px),(max-height:700px){
+ main{padding:10px 12px;gap:8px}
+ #modes button{min-height:46px;border-radius:14px}
+ #summary{padding-top:6px;gap:3px}#summary button{padding-inline:3px}
+ #pace button{min-height:42px}#quick label{min-height:30px}
+}
+@media(max-height:560px){
+ main{gap:5px;padding-block:6px}#modes button,header button,#profile,#quickRate,#pace button,#summary button{min-height:38px}
+ #summary{padding-top:3px}#quick label{min-height:26px}
+}
+@media(max-height:395px) and (orientation:landscape){
+ body:not(.focus) main{width:100%;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto auto auto auto 1fr;column-gap:12px}
+ #face{grid-column:1;grid-row:1/7}body:not(.focus) main>:not(#face){grid-column:2}
+}
 </style>
 <main>
 <header><select id="profile" aria-label="Profile"></select><button id="focus" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/></svg></button><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M10 2h4l.6 2.4 2.1 1.2 2.4-.7 2 3.5-1.8 1.8v3.6l1.8 1.8-2 3.5-2.4-.7-2.1 1.2L14 22h-4l-.6-2.4-2.1-1.2-2.4.7-2-3.5 1.8-1.8v-3.6L2.9 8.4l2-3.5 2.4.7 2.1-1.2z"/></svg></button></header>
-<div id="face"><div id="back"></div><div id="sessionLabel">This session</div><div id="num" role="button" aria-label="Counter" tabindex="0"><span id="digits">0</span></div><p id="status"></p></div>
+<div id="face"><div id="back"></div><div id="num" role="button" aria-label="Counter" tabindex="0"><span id="digitSpace"><span id="digits">0</span></span></div><p id="status"></p></div>
 <section id="modes"><button id="play"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m7 4 12 8-12 8z"/></svg><span id="playText">Auto</span></button><button id="hold"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>Hold</button><button id="tap"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 11V7a2 2 0 1 1 4 0v6l2-1 5 2v4l-2 4H9l-5-7q-1-3 2-2l2 2zm-4-4a6 6 0 0 1 12 0"/></svg>Tap</button></section>
 <section id="pace"><label><input id="quickRate" type="number" inputmode="numeric" min="1" max="99999" aria-label="Count per minute"> / min</label><button id="minus" aria-label="Slower">−</button><output id="speed"></output><button id="plus" aria-label="Faster">+</button></section>
 <section id="quick"><label><input type="checkbox" id="tickBox"> Sound</label><label><input type="checkbox" id="buzzBox"> <span id="pulseLabel">Vibrate</span></label></section>
-<section id="summary"><button id="total" title="Edit total"></button><button id="daily" title="Reset daily total"></button><button id="historyOpen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>History</button></section>
-<footer><span id="badge">Local</span><button id="reset">Reset display</button></footer><div id="error"></div>
+<section id="summary"><button id="total" title="Edit total"></button><button id="daily" title="Reset daily total"></button><button id="reset">Reset display</button></section>
+<footer><span id="badge">Local</span></footer><div id="error"></div>
 </main>
 <div id="notice" role="status"></div><button id="arrow" aria-label="Toggle controls">⌄</button><button id="exit" aria-label="Exit full screen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></svg></button>
 <dialog id="settings"><div class="bar"><h2>Settings</h2><button id="closeSettings" aria-label="Close settings"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div class="inside">
+<button id="historyOpen"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></svg>History</button>
 <details><summary>Counting speed</summary><section><label for="rate">Base count per minute</label><input type="number" id="rate" min="1" max="99999" inputmode="numeric"></section><button id="resetSpeed">Reset speed to 1.00×</button><select id="mode" hidden><option value="auto">Auto</option><option value="tap">Tap</option></select></details>
 <details><summary>Profiles &amp; total</summary><section><button id="add">New profile</button><button id="rename">Rename</button></section><button id="edit">Edit total</button><section><button id="hide">Hide</button><button id="trash" class="danger">Delete</button></section><div id="archived"></div></details>
 <details><summary>Sound &amp; vibration</summary><section><label><input type="checkbox" id="sound"> Tick sound</label><button id="testTone">Test sound</button></section>
@@ -78,10 +107,10 @@ label{font-size:14px}input[type=number]{width:100px;text-align:center}input[type
 <details><summary>Import &amp; export</summary><small>Move profiles, sessions, adjustments and speed between devices. Import replaces the current data.</small>
 <section><button id="export">Export JSON</button><button id="import">Import JSON</button></section><input hidden type="file" id="file" accept=".json,application/json"></details>
 
-<details><summary>About this counter</summary><small>Auto runs until paused. Hold counts while you press the number. Tap counts each touch and shows your average pace. The arrow opens full-screen controls. Double-tap to exit except in Tap mode, where you use the corner icon.<br><br>Set your count per minute and adjust speed in 10% steps. Reset display clears the number and tap average. Daily starts over at local midnight or when tapped. Tap Total to edit it. Clearing history preserves totals.<br><br>Each profile remembers colors, wallpaper placement, speed and feedback. Save up to ten color pairs. Hidden and deleted profiles can be restored. History groups sessions by month and device. Export JSON for a portable copy of counts. Google sync merges sessions and copies the latest profile preferences. Sync settings sends this profile again.</small></details>
+<details><summary>About this counter</summary><small>Auto runs until paused. Hold counts while you press the number. Tap counts each touch and shows your average pace. Tap anywhere in the counter area. The arrow opens controls for four seconds. Tap averages appear on the dashboard only. Vibration requires browser support and is unavailable on iOS. Double-tap to exit except in Tap mode, where you use the corner icon.<br><br>Set your count per minute and adjust speed in 10% steps. Reset display clears the number and tap average. Daily starts over at local midnight or when tapped. Tap Total to edit it. Clearing history preserves totals.<br><br>Each profile remembers colors, wallpaper placement, speed and feedback. Save up to ten color pairs. Hidden and deleted profiles can be restored. Open History in Settings to group sessions by month and device. Export JSON for a portable copy of counts. Google sync merges sessions and copies the latest profile preferences. Sync settings sends this profile again.</small></details>
 <small id="offline"></small></div></dialog>
 <dialog id="editor"><div class="bar"><h2 id="editTitle"></h2><button id="cancelEdit">×</button></div><div class="inside"><input type="number" inputmode="numeric" id="amount" placeholder="Amount" min="0"><section><button id="increase">Add</button><button id="decrease">Subtract</button><button id="setTotal">Set total</button></section></div></dialog>
-<dialog id="history"><div class="bar"><h2 id="historyName">History</h2><button id="closeHistory" aria-label="Close history"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div class="inside"><small id="correction"></small><select id="devices" aria-label="Filter device"></select><div id="list"></div>
+<dialog id="history"><div class="bar"><h2 id="historyName">History</h2><button id="closeHistory" aria-label="Close history"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l14 14M19 5 5 19"/></svg></button></div><div class="inside"><button id="historyReset">Reset display</button><small id="correction"></small><select id="devices" aria-label="Filter device"></select><div id="list"></div>
 <section><button class="danger" id="clearProfile">Clear profile history</button><button class="danger" id="clearAll">Clear all profiles’ history</button></section></div></dialog>
 
 <script>
@@ -196,19 +225,28 @@ function switchProfile(next){
  if(typeof loadProfile==='function')loadProfile();
  setup();
 }
+function fitDigits(){
+ const space=el('digitSpace'),digits=el('digits');
+ if(!space.clientWidth||!space.clientHeight)return;
+ const length=digits.textContent.length;
+ const limit=document.body.classList.contains('focus')?Infinity:136;
+ const px=Math.min(limit,space.clientHeight*.88,(space.clientWidth-6)/(.67*Math.max(1,length)));
+ digits.style.fontSize=Math.max(1,Math.floor(px))+'px';
+ if(digits.scrollWidth>space.clientWidth)digits.style.fontSize=Math.floor(px*(space.clientWidth-6)/digits.scrollWidth)+'px';
+}
+if(typeof ResizeObserver==='function')new ResizeObserver(fitDigits).observe(el('digitSpace'));
+window.onresize=fitDigits;
 function render(){
  const s=session();
- const shown=(s.row.count-s.offset).toLocaleString();el('digits').textContent=shown;el('digits').style.fontSize='min(1em,'+(138/Math.max(1,shown.length))+'vw)';
+ const shown=(s.row.count-s.offset).toLocaleString();el('digits').textContent=shown;fitDigits();
  const selected=Array.from(el("profile").options).find(o=>Number(o.value)===state.index);
  if(selected&&selected.text!==profileCaption(active()))selected.text=profileCaption(active());
- el("sessionLabel").textContent=s.offset?"Since reset":"This session";
  el('daily').textContent='Daily '+daily().toLocaleString();el('total').textContent='Total '+total().toLocaleString();
  el('speed').textContent=(state.speed/100).toFixed(2)+'×';
  el('status').textContent=(playing||holding?'Counting':'Paused')+' · '+state.rate*state.speed/100+' / min';
  el('playText').textContent=playing?'Pause':'Auto';
  el('play').classList.toggle('on',playing);
  el('tap').classList.toggle('on',state.mode==='tap');
- el('status').classList.toggle('avg',state.mode==='tap');
  if(state.mode==='tap')el('status').textContent=(s.taps>1?Math.round((s.taps-1)*60000/Math.max(1,s.stop-s.first)):0)+' taps / min · avg';
  if(state.mode==='hold'&&!holding)el('status').textContent='Hold the number to count';
  el('hold').classList.toggle('on',state.mode==='hold');
@@ -232,15 +270,45 @@ for(const id of ['add','rename'])el(id).onclick=()=>{
  setup();if(create)chooseProfile();
 };
 el('play').onclick=()=>{unlock();tick();state.mode='auto';state.hover=false;playing=!playing;holding=false;render();save()};
-el('hold').onpointerdown=e=>{unlock();tick();state.mode='hold';state.hover=true;el('hold').setPointerCapture(e.pointerId);playing=false;holding=true;render()};
-el('hold').onlostpointercapture=()=>{if(holding)pause()};
-el('num').onpointerdown=e=>{if(state.mode==='hold'){unlock();tick();el('num').setPointerCapture(e.pointerId);holding=true;render()}};
-el('num').onlostpointercapture=el('num').onpointercancel=el('num').onpointerup=el('hold').onpointercancel=el('hold').onpointerup=el('hold').onlostpointercapture;
-el('num').oncontextmenu=e=>e.preventDefault();
+const contacts=new Set(),holds=new Set();
+let lastGroup=-Infinity;
+function beginHold(target,e){
+ unlock();tick();state.mode='hold';state.hover=true;playing=false;
+ holds.add(e.pointerId);holding=true;
+ try{target.setPointerCapture(e.pointerId)}catch{}
+ render();
+}
+function releaseContact(e={}){
+ contacts.delete(e.pointerId);
+ if(holds.delete(e.pointerId)&&!holds.size&&holding)pause();
+}
+el('hold').onpointerdown=e=>beginHold(el('hold'),e);
+el('num').onpointerdown=e=>{
+ if(e.button>0)return;
+ if(state.mode==='hold')return beginHold(el('num'),e);
+ if(state.mode!=='tap')return;
+ e.preventDefault?.();
+ if(contacts.has(e.pointerId))return;
+ const now=performance.now();
+ // Group near-simultaneous contacts, but allow new taps beside a resting finger.
+ const together=contacts.size>0&&now-lastGroup<45;
+ contacts.add(e.pointerId);
+ try{el('num').setPointerCapture(e.pointerId)}catch{}
+ if(!together){lastGroup=now;unlock();touch()}
+};
+for(const id of ['num','hold']){
+ const target=el(id);
+ target.onlostpointercapture=target.onpointercancel=target.onpointerup=releaseContact;
+}
+for(const id of ['face','num','digits'])el(id).oncontextmenu=el(id).onselectstart=e=>e.preventDefault();
+document.addEventListener?.('selectstart',e=>{if(document.body.classList.contains('focus'))e.preventDefault()});
+el('face').addEventListener?.('touchstart',e=>{
+ if(state.mode==='tap'&&e.cancelable)e.preventDefault();
+},{passive:false});
 for(const id of ['minus','plus','resetSpeed'])el(id).onclick=()=>{tick();state.speed=id==='resetSpeed'?100:Math.max(0,Math.min(200,(Math.round(state.speed/10)+(id==='plus'?1:-1))*10));render();save()};
 el('quickRate').onchange=el('rate').onchange=e=>{tick();state.rate=Math.min(99999,Math.max(1,Math.round(+e.target.value)));setup()};
 for(const id of ['bg','ink'])el(id).onchange=e=>{state[id]=e.target.value;setup()};
-el('reset').onclick=()=>{tick();session().taps=0;session().offset=session().row.count;render();save()};
+el('historyReset').onclick=el('reset').onclick=()=>{tick();session().taps=0;session().offset=session().row.count;render();save()};
 
 const stamp=t=>new Date(t).toLocaleString('en-US',{hour12:true});
 function total(){const s=session();return s.prior+s.row.count+(active().adjustment||0)}
@@ -260,12 +328,19 @@ for(const [id,sign] of [['increase','+'],['decrease','-'],['setTotal','']])el(id
  el('editor').close();sync()
 };
 const ticks=[["Warm · Cedar",530,260,65],["Warm · Walnut",410,320,88],["Warm · Cork",630,160,42],["Soft · Felt",350,240,52],["Soft · Raindrop",840,480,98],["Soft · Bubble",370,720,75],["Smooth · Glass",1530,1270,105],["Smooth · Pebble",920,740,65],["Smooth · Pearl",1180,920,95],["Crisp · Key",1770,620,32],["Crisp · Snap",2210,960,22],["Crisp · Classic",1250,680,78]];
-let audio,playingNote=0;
+let audio,playingNote=0,lastAudioTime=-1,lastProgress=0;
+function resetAudio(){
+ const previous=audio;audio=null;playingNote=0;lastAudioTime=-1;
+ if(previous&&previous.state!=='closed')previous.close().catch(()=>{});
+}
 function unlock(force=false){
  if(!state.sound&&!force)return;
  try{
   if(navigator.audioSession)try{navigator.audioSession.type='playback'}catch{}
-  if(audio?.state==='interrupted'){audio.close().catch(()=>{});audio=null}if(!audio||audio.state==='closed'){playingNote=0;audio=new (window.AudioContext||window.webkitAudioContext)()}
+  const now=performance.now();
+  if(audio?.state==='interrupted'||(audio&&audio.currentTime===lastAudioTime&&now-lastProgress>1200))resetAudio();
+  if(!audio||audio.state==='closed'){playingNote=0;audio=new (window.AudioContext||window.webkitAudioContext)()}
+  if(audio.currentTime!==lastAudioTime){lastProgress=now;lastAudioTime=audio.currentTime}
   if(audio.state!=='running')audio.resume().catch(()=>el('soundNote').textContent='Tap Test sound again to enable playback.');
  }catch{el('soundNote').textContent='Audio is unavailable in this browser.'}
 }
@@ -282,14 +357,14 @@ function tone(force=false){
  o.connect(g);g.connect(audio.destination);o.start(t);o.stop(end);
 }
 function feedback(){
- if(state.vibe&&(!navigator.vibrate||!navigator.vibrate(state.ms||40)))el('face').animate?.([{boxShadow:'inset 0 0 0 4px #78edc8'},{boxShadow:'none'}],130);
- tone();
+ if(state.vibe&&navigator.vibrate)try{navigator.vibrate(state.ms||40)}catch{}
+ try{tone()}catch{resetAudio()}
 }
 el('toneId').onchange=e=>{state.toneId=+e.target.value;tone(true);save()};
 function checkFeedback(){
  el('toneId').value=state.toneId||0;
  el('tickBox').checked=el('sound').checked=!!state.sound;
- el('buzzBox').checked=el('vibe').checked=!!state.vibe;
+ el('buzzBox').checked=el('vibe').checked=!!navigator.vibrate&&!!state.vibe;
 }
 checkFeedback();
 el('tickBox').onchange=e=>el('sound').onchange(e);
@@ -301,6 +376,12 @@ el('volume').onchange=()=>{tone(true);save()};
 for(const id of ['sound','vibe']){
  el(id).checked=!!state[id];
  el(id).onchange=e=>{
+  if(id==='vibe'&&!navigator.vibrate){
+   checkFeedback();
+   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+   alert(ios?'iOS does not support vibration in web apps.':'Vibration is unavailable in this browser or on this device.');
+   return;
+  }
   state[id]=e.target.checked;checkFeedback();
   if(id==='sound'&&state.sound)tone(true);
   if(id==='vibe'&&state.vibe)navigator.vibrate?.(state.ms||40);
@@ -310,10 +391,7 @@ for(const id of ['sound','vibe']){
 el('ms').value=state.ms||40;el('length').textContent=el('ms').value+' ms';
 el('ms').oninput=e=>{state.ms=Number(e.target.value);el('length').textContent=state.ms+' ms';save()};
 el('ms').onchange=()=>{if(state.vibe)navigator.vibrate?.(state.ms)};
-if(!navigator.vibrate){
- el('pulseLabel').textContent='Visual pulse';el('vibeRow').hidden=true;el('pulse').hidden=true;
- el('support').textContent='This browser has no vibration support. Use Visual pulse on the dashboard instead.';
-}
+if(!navigator.vibrate)el('pulse').hidden=true;
 el('mode').value=state.mode||'auto';
 el('mode').onchange=e=>{pause();state.mode=e.target.value;render();save()};
 el('tap').onclick=()=>{unlock();if(state.mode==='tap')return touch();pause();state.mode='tap';state.hover=false;render();save()};
@@ -324,12 +402,30 @@ function touch(){
 }
 let lastTouch=-Infinity;
 el('focus').onclick=()=>{unlock();lastTouch=-Infinity;document.body.classList.add('focus');window.scrollTo(0,0)};
-el('arrow').onclick=()=>{document.body.classList.toggle('expanded');el('arrow').textContent=document.body.classList.contains('expanded')?'⌃':'⌄'};
-el('exit').onclick=()=>{document.body.classList.remove('expanded');el('arrow').textContent='⌄';lastTouch=-Infinity;document.body.classList.remove('focus')};
-el('num').onclick=()=>{
+let closeTimer;
+function closeControls(){
+ document.body.classList.remove('expanded');el('arrow').textContent='⌄';el('arrow').setAttribute('aria-expanded','false');
+}
+function extendControls(){
+ if(!document.body.classList.contains('expanded'))return;
+ clearTimeout(closeTimer);closeTimer=setTimeout(closeControls,4000);
+}
+el('arrow').onclick=()=>{
+ if(document.body.classList.contains('expanded'))return closeControls();
+ document.body.classList.add('expanded');el('arrow').textContent='⌃';el('arrow').setAttribute('aria-expanded','true');extendControls();
+};
+for(const id of ['modes','pace']){
+ el(id).addEventListener?.('pointerdown',extendControls);
+ el(id).addEventListener?.('click',extendControls);
+}
+el('exit').onclick=()=>{closeControls();lastTouch=-Infinity;document.body.classList.remove('focus')};
+el('num').onclick=e=>{
  unlock();
- if(state.mode==='tap')return touch();
- if(!document.body.classList.contains('focus'))return state.mode==='hold'?undefined:touch();
+ if(state.mode==='tap'){
+  if(!e||e.detail===0&&!e.pointerType)touch();
+  return;
+ }
+ if(!document.body.classList.contains('focus'))return;
  const now=performance.now();
  if(now-lastTouch<=350){lastTouch=-Infinity;el('exit').onclick()}else lastTouch=now;
 };
@@ -376,13 +472,16 @@ el('file').onchange=async e=>{
 const details=document.querySelectorAll?.('#settings details')||[];
 for(const d of details)d.ontoggle=()=>{if(d.open)for(const other of details)if(other!==d)other.open=false};
 el('settings').onclose=()=>{for(const d of details)d.open=false};
-function leave(){lastTouch=-Infinity;pause()}
+function leave(){contacts.clear();holds.clear();closeControls();lastTouch=-Infinity;pause()}
 document.onvisibilitychange=()=>{if(document.hidden)leave();else {playingNote=0;unlock();render()}};
 window.onpagehide=leave;
+window.onpageshow=()=>{unlock();fitDigits()};
+window.onfocus=()=>unlock();
+document.addEventListener?.('touchend',()=>unlock(),{passive:true});
 state.speed=Math.round(state.speed/10)*10;
 setup();setInterval(tick,40);setInterval(()=>{if(!document.hidden){save();el('daily').textContent='Daily '+daily().toLocaleString()}},5000);
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
  navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>el('offline').textContent='Ready offline · Data stays on this device').catch(()=>el('offline').textContent='Offline cache unavailable');
 }
 </script>
-<script src="./gallery.js?v=5"></script><script src="./sync.js?v=5"></script></html>
+<script src="./gallery.js?v=6"></script><script src="./sync.js?v=6"></script></html>
