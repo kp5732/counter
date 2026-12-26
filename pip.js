@@ -1,11 +1,11 @@
 // A silent, local AVC video for Safari's native PiP player. Only changed 16 px
 // blocks are stored between keyframes. This module never writes counts.
 function counterMovie(first,perMinute,makeTile=numberTile,seconds=3600){
- const cols=Math.max(9,String(Math.ceil(first+perMinute*seconds/60)).length),rows=5,W=cols*16,H=rows*16;
- const fps=Math.min(30,perMinute/60);
+ const cols=2*Math.max(9,String(Math.ceil(first+perMinute*seconds/60)).length),rows=9,W=cols*16,H=rows*16;
+ const fps=Math.min(5,perMinute/60);
  if(!Number.isFinite(fps)||fps<=0||first<0)throw Error('Start Auto with a positive speed first.');
  const frames=Math.min(18000,Math.ceil(seconds*fps));
- const scale=60000,at=i=>Math.round(i*scale/fps);
+ const scale=60000,at=i=>Math.min(seconds*scale,Math.round(i*scale/fps));
  const u16=n=>[n>>8&255,n&255],u32=n=>[n>>>24,n>>>16&255,n>>>8&255,n&255];
  const ascii=s=>Array.from(s,c=>c.charCodeAt(0)),zeros=n=>Array(n).fill(0);
  function join(...args){
@@ -50,10 +50,11 @@ function counterMovie(first,perMinute,makeTile=numberTile,seconds=3600){
   if(times.length&&times[times.length-1]===delay)times[times.length-2]++;
   else times.push(1,delay);
   const str=String(first+Math.floor(i*perMinute/(fps*60)+1e-7));
-  if(str.length>cols)throw Error('Number too large for PiP.');
+  if(str.length*2>cols)throw Error('Number too large for PiP.');
   next.fill(blank);
-  const x=Math.floor((cols-str.length)/2);
-  for(let k=0;k<str.length;k++)for(let j=0;j<2;j++)next[(1+j)*cols+x+k]=tiles[Number(str[k])][j];
+  const x=cols/2-str.length;
+  for(let k=0;k<str.length;k++)for(let j=0;j<6;j++)
+   next[(3+(j>>1))*cols+x+2*k+(j&1)]=tiles[Number(str[k])][j];
   const idr=i%240===0,b=new Bits();
   b.ue(0);b.ue(idr?2:0);b.ue(0);b.bits(i%16,4);
   if(idr){keys.push(i+1);b.ue(Math.floor(i/240)%2);b.bits(0,2)}
@@ -84,15 +85,19 @@ function counterMovie(first,perMinute,makeTile=numberTile,seconds=3600){
  return new Blob([ftyp,new Uint8Array([...u32(length+8),...ascii('mdat')]),...samples,moov],{type:'video/mp4'});
 }
 function numberTile(char){
- const canvas=document.createElement('canvas');canvas.width=16;canvas.height=32;
+ const canvas=document.createElement('canvas');canvas.width=32;canvas.height=48;
  const ctx=canvas.getContext('2d');
- ctx.fillStyle='#101010';ctx.fillRect(0,0,16,32);
- ctx.font='bold 25px -apple-system, sans-serif';ctx.textBaseline='middle';ctx.textAlign='center';
- ctx.fillStyle='white';ctx.fillText(char,8,16,15);
- const data=ctx.getImageData(0,0,16,32).data;
- return [0,1].map(row=>{
+ ctx.fillStyle='#101010';ctx.fillRect(0,0,32,48);
+ ctx.font='bold 50px -apple-system, sans-serif';ctx.textBaseline='alphabetic';ctx.textAlign='left';
+ const m=ctx.measureText(char),w=(m.actualBoundingBoxLeft+m.actualBoundingBoxRight)||m.width;
+ const h=(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent)||36;
+ const scale=Math.min(1,30/w,46/h);
+ ctx.translate(16,24);ctx.scale(scale,scale);
+ ctx.fillStyle='white';ctx.fillText(char,(m.actualBoundingBoxLeft||0)-w/2,(m.actualBoundingBoxAscent||36)-h/2);
+ const data=ctx.getImageData(0,0,32,48).data;
+ return Array.from({length:6},(_,block)=>{
   const arr=new Uint8Array(384).fill(128);
-  for(let i=0;i<256;i++)arr[i]=16+Math.round((data[4*(row*256+i)]-16)*219/239);
+  for(let i=0;i<256;i++)arr[i]=16+Math.round((data[4*((block>>1)*512+(block&1)*16+(i>>4)*32+(i&15))]-16)*219/239);
   return arr
  });
 }

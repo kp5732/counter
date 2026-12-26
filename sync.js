@@ -29,6 +29,11 @@ function mergeEvents(events){
  state.profiles.forEach(identify);
  const byId=new Map(state.profiles.map(a=>[a.pid,a]));
  for(const [id,e] of Object.entries(events)){
+  if(e.kind==='device'){
+   state.deviceNames ||= {};
+   if(e.start>(state.deviceNames[e.device]?.start||0))state.deviceNames[e.device]={name:e.name,start:e.start};
+   continue;
+  }
   if(['run','look','daily','visibility'].includes(e.kind))continue;
   if(e.kind==='settings'||e.kind==='selection')continue;
   if(e.kind==='removed'){state.removed ||= {};state.removed[id]=e.pid;continue}
@@ -68,6 +73,10 @@ function mergeEvents(events){
 function changes(remote){
  const out={};
  const special=(kind,pid,start=0)=>({kind,pid,start,end:start,count:0,name:'',device:'',updated:{'.sv':'timestamp'}});
+ for(const [id,d] of Object.entries(state.deviceNames||{})){
+  const key='device_'+makePid(id);
+  if(d.start>(remote[key]?.start||0))out[key]={...special('device',active().pid,d.start),name:d.name,device:id};
+ }
  if(state.selection&&(!remote.selected||remote.selected.start<state.selection.start))out.selected=special('selection',state.selection.pid,state.selection.start);
  for(const [id,pid] of Object.entries(state.removed||{}))if(remote[id]?.kind!=='removed')out[id]=special('removed',pid);
  for(const a of state.profiles){
@@ -236,7 +245,7 @@ async function sync(){
   for(const a of state.profiles)if(remote[a.pid]?.name===a.name)a.renamed=false;
 
   if(typeof refreshProfiles==="function")refreshProfiles();else {el("profile").replaceChildren(...state.profiles.map((a,i)=>new Option(a.name,i)));el("profile").value=state.index;}
-  save();render();if(firstSync)notifyUser('Sync complete');firstSync=false;cloudStatus('Synced',user.email+' · '+deviceName()+' · '+new Date().toLocaleTimeString('en-US'));
+  save();render();if(firstSync)notifyUser('Sync complete');firstSync=false;cloudStatus('Synced',user.email+' · '+deviceTitle(deviceName())+' · '+new Date().toLocaleTimeString('en-US'));
   }catch(e){notifyUser('Sync failed · saved locally');cloudStatus('Pending',e.message+' · Saved locally. Retrying automatically.')}
  finally{busy=false}
 }
